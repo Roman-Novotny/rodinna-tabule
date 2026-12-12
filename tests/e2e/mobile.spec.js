@@ -37,23 +37,23 @@ test("nejbližší událost s odpočtem a další událostí", async ({ page }) 
 });
 
 test("moje úkoly s popiskem opakování", async ({ page }) => {
-  await expect(page.getByRole("button", { name: /Vysát obývák/ })).toContainText("každou sobotu");
-  await expect(page.getByRole("button", { name: /Vynést tříděný odpad/ })).toContainText("st a so");
-  await expect(page.getByRole("button", { name: /Zalít kytky/ })).toContainText("kdokoliv");
+  await expect(page.getByRole("button", { name: /^Vysát obývák/ })).toContainText("každou sobotu");
+  await expect(page.getByRole("button", { name: /^Vynést tříděný odpad/ })).toContainText("st a so");
+  await expect(page.getByRole("button", { name: /^Zalít kytky/ })).toContainText("kdokoliv");
 });
 
 test("odškrtnutí úkolu posune kroužek postupu", async ({ page }) => {
-  await page.getByRole("button", { name: /Vysát obývák/ }).click();
+  await page.getByRole("button", { name: /^Vysát obývák/ }).click();
   await expect(page.getByRole("img", { name: "Hotovo 2 z 3" })).toHaveText("2/3");
   await expect(page.getByRole("heading", { name: "Ještě 1 úkol" })).toBeVisible();
-  await page.getByRole("button", { name: /Vynést tříděný odpad/ }).click();
+  await page.getByRole("button", { name: /^Vynést tříděný odpad/ }).click();
   await expect(page.getByRole("heading", { name: "Hotovo!" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Hotovo 3 z 3" })).toHaveText("✓");
 });
 
 test("nadcházející úkoly a odkaz na nákup", async ({ page }) => {
-  await expect(page.getByRole("button", { name: /Koupit stromeček/ })).toContainText("úterý 15. 12.");
-  await expect(page.getByRole("button", { name: /Přihláška na tábor/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Koupit stromeček/ })).toContainText("úterý 15. 12.");
+  await expect(page.getByRole("button", { name: /^Přihláška na tábor/ })).toBeVisible();
   await expect(page.getByText("Nákup · 7")).toBeVisible();
   await page.getByText("Nákup · 7").locator("..").getByRole("button", { name: "Otevřít" }).click();
   await expect(page.getByPlaceholder("Přidat položku…")).toBeVisible();
@@ -91,7 +91,7 @@ test("přidání úkolu ve spodním panelu", async ({ page }) => {
   await sheet.getByPlaceholder("Co je potřeba udělat?").fill("Umýt auto");
   await sheet.getByRole("button", { name: "Přidat úkol" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Umýt auto/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Umýt auto/ })).toBeVisible();
 });
 
 test("úkol s budoucím termínem se objeví v nadcházejících", async ({ page }) => {
@@ -99,7 +99,7 @@ test("úkol s budoucím termínem se objeví v nadcházejících", async ({ page
   await sheet.getByPlaceholder("Co je potřeba udělat?").fill("Vrátit knihy");
   await sheet.locator('input[type="date"]').fill("2026-12-17");
   await sheet.getByRole("button", { name: "Přidat úkol" }).click();
-  await expect(page.getByRole("button", { name: /Vrátit knihy/ })).toContainText("čtvrtek 17. 12.");
+  await expect(page.getByRole("button", { name: /^Vrátit knihy/ })).toContainText("čtvrtek 17. 12.");
   await expect(page.getByRole("heading", { name: "Ještě 2 úkoly" })).toBeVisible(); // dnešní se nezměnily
 });
 
@@ -280,4 +280,23 @@ test("smazání vzkazu a připomínky se nejdřív potvrdí", async ({ page }) =
   await expect(page.getByRole("dialog", { name: "Opravdu?" })).toContainText("Smazat připomínku „Vynést popelnici“?");
   await page.getByRole("dialog", { name: "Opravdu?" }).getByRole("button", { name: "Zrušit" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("tlačítko ⋯ přímo u úkolu: upravit a smazat jen se správnými právy", async ({ page }) => {
+  // Vysát obývák: zadal Roman -> má ⋯ s oběma možnostmi
+  await page.getByRole("button", { name: "Možnosti úkolu Vysát obývák" }).click();
+  const menu = page.getByRole("dialog", { name: "Vysát obývák" });
+  await expect(menu.getByRole("button", { name: "Upravit úkol" })).toBeVisible();
+  await menu.getByRole("button", { name: "Upravit úkol" }).click();
+  await page.getByRole("dialog", { name: "Upravit úkol" }).getByPlaceholder("Co je potřeba udělat?").fill("Vysát pokoj");
+  await page.getByRole("button", { name: "Uložit změny" }).click();
+  await expect(page.getByRole("button", { name: /^Vysát pokoj/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Možnosti úkolu Vysát pokoj" }).click();
+  await page.getByRole("dialog", { name: "Vysát pokoj" }).getByRole("button", { name: "Smazat úkol" }).click();
+  await page.getByRole("dialog", { name: "Opravdu?" }).getByRole("button", { name: "Smazat" }).click();
+  await expect(page.getByRole("button", { name: /^Vysát pokoj/ })).toHaveCount(0);
+
+  // Zalít kytky: kdokoliv, zadala Máma -> žádné ⋯
+  await expect(page.getByRole("button", { name: "Možnosti úkolu Zalít kytky" })).toHaveCount(0);
 });

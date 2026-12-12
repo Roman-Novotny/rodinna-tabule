@@ -16,6 +16,7 @@ import MonthCalendar from "../components/MonthCalendar.jsx";
 // Obrazovky tabule: Den (hlavní), Týden, Měsíc. Měsíc se může sám střídat s hlavní.
 const ROTATE_KEY = "boardRotate";
 const ROTATE_MS = 60 * 1000;
+const IDLE_BACK_MS = 3 * 60 * 1000; // bez dotyku se kalendář sám vrátí na hlavní obrazovku
 
 export default function Board({ onExit }) {
   const now = useClock();
@@ -30,6 +31,21 @@ export default function Board({ onExit }) {
     const timer = setInterval(() => setScreen((s) => (s === "den" ? "mesic" : "den")), ROTATE_MS);
     return () => clearInterval(timer);
   }, [rotate]);
+
+  // Kalendář otevřený prstem: po 3 minutách bez dotyku zpět na hlavní obrazovku
+  useEffect(() => {
+    if (screen === "den" || rotate) return;
+    let timer = setTimeout(() => setScreen("den"), IDLE_BACK_MS);
+    const restart = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setScreen("den"), IDLE_BACK_MS);
+    };
+    window.addEventListener("pointerdown", restart);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointerdown", restart);
+    };
+  }, [screen, rotate]);
 
   function toggleRotate() {
     writeSetting(ROTATE_KEY, !rotate);
@@ -48,6 +64,9 @@ export default function Board({ onExit }) {
         mode={screen === "tyden" ? "week" : "month"}
         switcher={
           <div className="board-switch">
+            <button className="board-back" onClick={() => setScreen("den")}>
+              <Icon name="sipka" size={18} style={{ transform: "scaleX(-1)" }} /> Tabule
+            </button>
             <div className="segmented" role="tablist" aria-label="Obrazovka tabule">
               {[["den", "Den"], ["tyden", "Týden"], ["mesic", "Měsíc"]].map(([id, label]) => (
                 <button key={id} role="tab" aria-selected={screen === id} className={screen === id ? "active" : ""} onClick={() => setScreen(id)}>

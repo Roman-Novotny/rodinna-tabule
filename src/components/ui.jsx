@@ -44,8 +44,9 @@ export function Ring({ done, total, size = 42, stroke = 5, color, track = "#fff"
 
 // Úkol jako karta: celá karta je tlačítko pro odškrtnutí.
 // "note" = malý text pod názvem (opakování, "od včera" …), "late" ho obarví červeně.
-export function TaskCard({ task, onToggle, color, note, late = false, side }) {
-  return (
+// "onMenu" = vpravo tlačítko ⋯ (upravit / smazat), jen když na to má člověk právo.
+export function TaskCard({ task, onToggle, color, note, late = false, side, onMenu }) {
+  const card = (
     <button
       className={"task-card" + (task.done ? " done" : "")}
       style={{ "--c": color }}
@@ -59,6 +60,14 @@ export function TaskCard({ task, onToggle, color, note, late = false, side }) {
       {task.points > 0 && <span className="points">+{task.points}</span>}
       {side}
     </button>
+  );
+  if (!onMenu) return card;
+
+  return (
+    <div className="task-wrap">
+      {card}
+      <button className="task-menu" onClick={() => onMenu(task)} aria-label={`Možnosti úkolu ${task.title}`}>⋯</button>
+    </div>
   );
 }
 

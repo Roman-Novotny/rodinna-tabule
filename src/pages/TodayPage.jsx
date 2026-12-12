@@ -24,6 +24,7 @@ export default function TodayPage({ onOpenLists, onOpenBoard }) {
   );
   const [showAll, setShowAll] = useState(false);
   const [editing, setEditing] = useState(null); // upravovaný úkol
+  const [menuTask, setMenuTask] = useState(null); // úkol s otevřenou nabídkou ⋯
   const confirm = useConfirm();
 
   if (!data) return <p className="loading">Načítám…</p>;
@@ -40,6 +41,18 @@ export default function TodayPage({ onOpenLists, onOpenBoard }) {
   async function toggle(task) {
     await api.toggleTask(task, today, task.assignee_id || me.id);
     reload();
+  }
+
+  // Upravit smí jen zadavatel, smazat zadavatel nebo ten, komu úkol patří (hlídá i databáze)
+  const canEdit = (task) => task.created_by === me.id;
+  const canDelete = (task) => task.created_by === me.id || task.assignee_id === me.id;
+  const menuFor = (task) => (canEdit(task) || canDelete(task) ? setMenuTask : undefined);
+
+  async function removeTask(task) {
+    if (await confirm(`Smazat úkol „${task.title}“? Zmizí i z tabule.`)) {
+      await api.deleteTask(task.id);
+      reload();
+    }
   }
 
   // Popisek pod názvem úkolu
@@ -68,6 +81,7 @@ export default function TodayPage({ onOpenLists, onOpenBoard }) {
           late={!!lateLabel(task, today)}
           onToggle={toggle}
           side={task.assignee_id === null && <Avatar member={null} size={24} />}
+          onMenu={menuFor(task)}
         />
       ))}
 
@@ -91,6 +105,7 @@ export default function TodayPage({ onOpenLists, onOpenBoard }) {
                 note={dayLabel(task.due_date, today)}
                 onToggle={toggle}
                 side={<Avatar member={member} size={24} />}
+                onMenu={menuFor(task)}
               />
             );
           })}
@@ -111,6 +126,7 @@ export default function TodayPage({ onOpenLists, onOpenBoard }) {
                 late={!!lateLabel(task, today)}
                 onToggle={toggle}
                 side={<Avatar member={member} size={24} />}
+                onMenu={menuFor(task)}
               />
             );
           })}
@@ -128,23 +144,35 @@ export default function TodayPage({ onOpenLists, onOpenBoard }) {
                   </small>
                 </div>
                 <div className="row-actions">
-                  {/* Upravit smí jen zadavatel, smazat zadavatel nebo ten, komu úkol patří (hlídá i databáze) */}
-                  {task.created_by === me.id && (
+                  {canEdit(task) && (
                     <button className="link" onClick={() => setEditing(task)} aria-label={`Upravit úkol ${task.title}`}>Upravit</button>
                   )}
-                  {(task.created_by === me.id || task.assignee_id === me.id) && (
-                    <DeleteButton
-                      label={`Smazat úkol ${task.title}`}
-                      onClick={async () => {
-                        if (await confirm(`Smazat úkol „${task.title}“? Zmizí i z tabule.`)) api.deleteTask(task.id).then(reload);
-                      }}
-                    />
+                  {canDelete(task) && (
+                    <DeleteButton label={`Smazat úkol ${task.title}`} onClick={() => removeTask(task)} />
                   )}
                 </div>
               </div>
             ))}
           </section>
         </>
+      )}
+
+      {menuTask && (
+        <Sheet title={menuTask.title} onClose={() => setMenuTask(null)}>
+          <div className="menu-actions">
+            {canEdit(menuTask) && (
+              <button onClick={() => { setEditing(menuTask); setMenuTask(null); }}>Upravit úkol</button>
+            )}
+            {canDelete(menuTask) && (
+              <button className="danger-text" onClick={() => { const task = menuTask; setMenuTask(null); removeTask(task); }}>
+                Smazat úkol
+              </button>
+            )}
+          </div>
+          <p className="note">
+            {canEdit(menuTask) ? "Úkol jsi zadal(a) ty." : "Úkol patří tobě, upravit ho může jen ten, kdo ho zadal."}
+          </p>
+        </Sheet>
       )}
 
       {editing && (

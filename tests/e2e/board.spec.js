@@ -158,3 +158,14 @@ test.describe("noční režim", () => {
     await expect(page.locator(".board")).toHaveCSS("background-color", "rgb(28, 25, 22)", { timeout: 5000 });
   });
 });
+
+test("z kalendáře zpět tlačítkem Tabule i samo po 3 minutách bez dotyku", async ({ page }) => {
+  await page.getByRole("button", { name: "Kalendář" }).click();
+  await page.getByRole("button", { name: "Tabule" }).click();
+  await expect(page.getByText("Dobré odpoledne, Novákovi")).toBeVisible();
+
+  await page.getByRole("button", { name: "Kalendář" }).click();
+  await expect(page.getByRole("heading", { name: "Prosinec 2026" })).toBeVisible();
+  await page.clock.runFor(3 * 60 * 1000 + 1000);
+  await expect(page.getByText("Dobré odpoledne, Novákovi")).toBeVisible();
+});
