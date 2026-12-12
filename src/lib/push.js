@@ -40,6 +40,23 @@ export async function disablePush() {
   await subscription.unsubscribe();
 }
 
+// Kontrola přímo v telefonu (bez serveru): ukáže oznámení a vrátí, co telefon hlásí
+export async function localTest() {
+  const lines = [];
+  lines.push("Povolení oznámení: " + (("Notification" in window) ? Notification.permission : "nepodporováno"));
+  const registration = await navigator.serviceWorker.getRegistration();
+  lines.push("Service worker: " + (registration?.active ? "běží" : "NEBĚŽÍ"));
+  const subscription = await registration?.pushManager.getSubscription();
+  lines.push("Odběr v telefonu: " + (subscription ? "ano (" + new URL(subscription.endpoint).host + ")" : "NE"));
+  try {
+    await registration.showNotification("Rodinná tabule", { body: "Oznámení přímo z telefonu funguje.", icon: "icon-192.png" });
+    lines.push("Oznámení odesláno do telefonu – mělo by se teď ukázat.");
+  } catch (err) {
+    lines.push("Oznámení se nepodařilo ukázat: " + err.message);
+  }
+  return lines;
+}
+
 // VAPID klíč je v base64url, prohlížeč chce bajty
 function base64ToBytes(text) {
   const padded = text + "=".repeat((4 - (text.length % 4)) % 4);

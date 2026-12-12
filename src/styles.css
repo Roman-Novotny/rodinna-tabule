@@ -567,7 +567,7 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
   background: var(--ink); color: var(--paper); padding: 9px 14px 9px 8px; font-weight: 600; font-size: 14px;
 }
 
-.test-push { margin-left: 8px; }
+
 
 /* Karta „Pro tebe“ (nová upozornění v aplikaci) */
 .for-you { background: var(--note); color: #2A2420; border-radius: 20px; padding: 14px 16px; margin-bottom: 12px; }
@@ -588,3 +588,6 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 a.button { display: inline-block; padding: 10px 14px; border-radius: 12px; text-decoration: none; }
 a.button.primary { background: var(--accent); color: #fff; }
 .ntfy-topic { background: var(--paper); border-radius: 8px; padding: 6px 8px; font-size: 13px; word-break: break-all; user-select: all; }
+
+.diagnosis { margin: 10px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+.push-toggle .test-push { margin: 6px 6px 0 0; }
