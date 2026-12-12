@@ -1,0 +1,68 @@
+# Nasazení webu na GitHub Pages (po úspěšných testech na main)
+name: Nasazení webu
+
+on:
+  workflow_run:
+    workflows: [Testy]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      VITE_VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+      VITE_WEATHER_LAT: ${{ vars.WEATHER_LAT }}
+      VITE_WEATHER_LON: ${{ vars.WEATHER_LON }}
+      VITE_WEATHER_PLACE: ${{ vars.WEATHER_PLACE }}
+      BASE_PATH: /${{ github.event.repository.name }}/
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kontrola nastavení
+        run: |
+          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
+            echo "::warning::Chybí proměnné SUPABASE_URL a SUPABASE_ANON_KEY (Settings → Secrets and variables → Actions → Variables). Web se postaví, ale ukáže hlášku o chybějícím nastavení."
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+
+      # Pages neumí přesměrování – 404 vrátí aplikaci
+      - run: cp dist/index.html dist/404.html
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

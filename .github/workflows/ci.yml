@@ -1,0 +1,52 @@
+# Testy při každém pushi a pull requestu
+name: Testy
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  testy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalace
+        run: npm ci
+
+      - name: Testy logiky a databáze (RLS)
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Edge funkce – kontrola typů, lint a testy
+        run: |
+          deno check supabase/functions/*/index.ts
+          deno lint
+          deno test --allow-read
+
+      - name: Prohlížeč pro e2e testy
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E testy (tablet + mobil)
+        run: npm run test:e2e
+
+      - name: Záznam z e2e testů při chybě
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7

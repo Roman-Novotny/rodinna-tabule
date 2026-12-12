@@ -1,0 +1,8 @@
+{
+  "nodeModulesDir": "auto",
+  "lint": {
+    "include": ["supabase/functions"],
+    "rules": { "exclude": ["no-import-prefix"] }
+  },
+  "test": { "include": ["supabase/functions"] }
+}

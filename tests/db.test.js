@@ -1,0 +1,101 @@
+// Testy databáze: spustí migraci v PGlite (Postgres ve WebAssembly)
+// a ověří, že rodiny vidí jen svá data (Row Level Security).
+import { test, before } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+
+const MIGRATION = new URL("../supabase/migrations/20261212000000_init.sql", import.meta.url);
+
+const ROMAN = "11111111-1111-1111-1111-111111111111";
+const TABLET = "22222222-2222-2222-2222-222222222222";
+const CIZI = "33333333-3333-3333-3333-333333333333";
+
+let db;
+
+// Spustí SQL jako přihlášený uživatel (role "authenticated" jako v Supabase)
+async function as(userId, sql) {
+  await db.exec(`set app.uid = '${userId}'; set role authenticated;`);
+  try {
+    return (await db.query(sql)).rows;
+  } finally {
+    await db.exec("reset role");
+  }
+}
+
+before(async () => {
+  db = new PGlite();
+  // Napodobení toho, co Supabase poskytuje
+  await db.exec(`
+    create schema auth;
+    create table auth.users (id uuid primary key);
+    create function auth.uid() returns uuid language sql stable
+      as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
+    create publication supabase_realtime;
+    create role authenticated;
+    grant usage on schema auth to authenticated;
+  `);
+  await db.exec(fs.readFileSync(MIGRATION, "utf8"));
+  await db.exec(`
+    grant all on all tables in schema public to authenticated;
+    grant execute on all functions in schema public to authenticated;
+    insert into auth.users values ('${ROMAN}'), ('${TABLET}'), ('${CIZI}');
+  `);
+
+  await as(ROMAN, `select create_family('Novákovi', 'Roman', '#3b82f6')`);
+  const [{ join_code }] = (await db.query("select join_code from families")).rows;
+  await as(TABLET, `select join_family('${join_code.toLowerCase()}', 'Tabule', '#000', true)`);
+  await as(CIZI, `select create_family('Jiná rodina', 'Cizí', '#22c55e')`);
+});
+
+test("založení rodiny vytvoří výchozí seznamy", async () => {
+  const lists = await as(ROMAN, "select name from lists order by sort");
+  assert.deepEqual(lists.map((l) => l.name), ["Nákup", "Domácnost"]);
+});
+
+test("tablet se připojí kódem a je označený jako tabule", async () => {
+  const members = await as(TABLET, "select name, is_board from members order by created_at");
+  assert.deepEqual(members, [
+    { name: "Roman", is_board: false },
+    { name: "Tabule", is_board: true },
+  ]);
+});
+
+test("úkol vidí celá rodina, ale ne cizí rodina", async () => {
+  await as(ROMAN, `insert into tasks (title, repeat, week_days, points) values ('Vynést koš', 'weekly', '{1,4}', 5)`);
+  assert.equal((await as(TABLET, "select * from tasks")).length, 1);
+  assert.equal((await as(CIZI, "select * from tasks")).length, 0);
+});
+
+test("do cizí rodiny nejde zapisovat", async () => {
+  const [{ family_id }] = (await db.query(`select family_id from members where id = '${ROMAN}'`)).rows;
+  await assert.rejects(
+    as(CIZI, `insert into tasks (title, family_id) values ('Hack', '${family_id}')`),
+    /row-level security/
+  );
+});
+
+test("cizí člen nemůže přejmenovat někoho jiného", async () => {
+  await as(CIZI, `update members set name = 'Hacknuto' where id = '${ROMAN}'`);
+  const [{ name }] = (await db.query(`select name from members where id = '${ROMAN}'`)).rows;
+  assert.equal(name, "Roman");
+});
+
+test("adresu Google Kalendáře vidí jen její majitel", async () => {
+  await as(ROMAN, `insert into calendar_feeds (name, ics_url) values ('Můj', 'https://tajna-adresa')`);
+  assert.equal((await as(ROMAN, "select * from calendar_feeds")).length, 1);
+  assert.equal((await as(TABLET, "select * from calendar_feeds")).length, 0);
+});
+
+test("neplatný kód rodiny a dvojí připojení vyhodí chybu", async () => {
+  await assert.rejects(as(CIZI, `select join_family('XXXXXX', 'x', '#000')`), /už v rodině/);
+  await assert.rejects(as(ROMAN, `select create_family('Další', 'Roman', '#000')`), /už v rodině/);
+});
+
+test("jídelníček: jeden záznam na den (upsert)", async () => {
+  await as(ROMAN, `insert into meals (day, text) values ('2026-12-24', 'Kapr')`);
+  await as(ROMAN, `insert into meals (day, text) values ('2026-12-24', 'Řízek')
+                   on conflict (family_id, day) do update set text = excluded.text`);
+  const meals = await as(TABLET, "select text from meals");
+  assert.deepEqual(meals, [{ text: "Řízek" }]);
+});

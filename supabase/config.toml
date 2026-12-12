@@ -1,0 +1,9 @@
+# Minimální konfigurace pro Supabase CLI (nasazení z GitHub Actions)
+project_id = "rodinna-tabule"
+
+[functions.calendar]
+verify_jwt = true
+
+[functions.send-reminders]
+# Volá ji cron z databáze s vlastním heslem (x-cron-secret), ne přihlášený uživatel
+verify_jwt = false

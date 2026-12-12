@@ -1,0 +1,69 @@
+# Nasazení databáze, edge funkcí a cronu do Supabase
+# Spouští se při změně složky supabase/ na main, nebo ručně (Actions → Run workflow)
+name: Nasazení Supabase
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/**"]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      VAPID_SUBJECT: ${{ vars.VAPID_SUBJECT }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      SUPABASE_YES: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kontrola nastavení
+        id: check
+        run: |
+          missing=""
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_URL PROJECT_REF VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY VAPID_SUBJECT CRON_SECRET; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::Nasazení přeskočeno, chybí:$missing (viz README → Nasazení přes GitHub)"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: supabase/setup-cli@v1
+        if: steps.check.outputs.ready == 'true'
+        with:
+          version: 3.6.0
+
+      - name: Databáze (migrace)
+        if: steps.check.outputs.ready == 'true'
+        run: supabase db push --remote="$SUPABASE_DB_URL" --yes
+
+      - name: Tajné hodnoty pro edge funkce
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          supabase secrets set --remote="$PROJECT_REF" --yes \
+            VAPID_PUBLIC_KEY="$VAPID_PUBLIC_KEY" \
+            VAPID_PRIVATE_KEY="$VAPID_PRIVATE_KEY" \
+            VAPID_SUBJECT="$VAPID_SUBJECT" \
+            CRON_SECRET="$CRON_SECRET"
+
+      - name: Edge funkce
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          supabase functions deploy calendar --remote="$PROJECT_REF" --use-api --yes
+          supabase functions deploy send-reminders --remote="$PROJECT_REF" --use-api --no-verify-jwt --yes
+
+      - name: Cron pro připomínky
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          sed -e "s/TVUJ-PROJEKT/$PROJECT_REF/" -e "s/TVOJE-HESLO/$CRON_SECRET/" \
+            supabase/cron.template.sql > /tmp/cron.sql
+          supabase db query --remote="$SUPABASE_DB_URL" --file /tmp/cron.sql --yes
