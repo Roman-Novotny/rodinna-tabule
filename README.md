@@ -7,7 +7,9 @@ Každý člen rodiny má **vlastní účet v mobilu**, odkud vše přidává. Zm
 
 | Funkce | Mobil | Tabule |
 |---|---|---|
+| Přehled dne (dashboard jako na tabuli) | ✓ (výchozí záložka) | ✓ |
 | Úkoly (jednorázové, denní, vybrané dny v týdnu) | přidat, odškrtnout, smazat | odškrtnout prstem |
+| Nadcházející úkoly s budoucím termínem | všechny, jdou odškrtnout dřív | příštích 7 dní („Brzy“) |
 | Body za úkoly + týdenní žebříček 🏆 | ✓ | ✓ |
 | Kalendář: Google Kalendáře všech + vlastní události | 14 dní | 5 dní |
 | Seznamy (Nákup, Domácnost, vlastní…) | ✓ | nákup, ťuknutím odškrtnout |

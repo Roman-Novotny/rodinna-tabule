@@ -3,8 +3,8 @@ import { useState } from "react";
 import * as api from "../api.js";
 import { useFamily } from "../family.jsx";
 import { useLive } from "../lib/useLive.js";
-import { toDay, weekStart, formatLongDate, fromDay, WEEKDAYS_SHORT } from "../lib/dates.js";
-import { tasksForDay } from "../lib/tasks.js";
+import { toDay, weekStart, formatLongDate, fromDay, dayLabel, WEEKDAYS_SHORT } from "../lib/dates.js";
+import { tasksForDay, upcomingTasks, groupByDueDate } from "../lib/tasks.js";
 import { Avatar, Card, Empty, MemberSelect } from "../components/ui.jsx";
 
 export default function TodayPage() {
@@ -24,6 +24,7 @@ export default function TodayPage() {
   const todayTasks = tasksForDay(data.tasks, data.done, today);
   const mine = todayTasks.filter((t) => t.assignee_id === me.id || t.assignee_id === null);
   const others = todayTasks.filter((t) => t.assignee_id !== me.id && t.assignee_id !== null);
+  const upcoming = groupByDueDate(upcomingTasks(data.tasks, today));
 
   // Body dostane ten, komu úkol patří (u "kdokoliv" ten, kdo ho odškrtl)
   async function toggle(task) {
@@ -46,6 +47,20 @@ export default function TodayPage() {
         <Card title="Ostatní">
           {others.map((task) => (
             <TaskRow key={task.id} task={task} member={findMember(task.assignee_id)} onToggle={toggle} />
+          ))}
+        </Card>
+      )}
+
+      {upcoming.length > 0 && (
+        <Card title="Nadcházející">
+          {upcoming.map((group) => (
+            <div key={group.day}>
+              <div className="card-head small"><h3>{dayLabel(group.day, today)}</h3></div>
+              {/* Odškrtnutí = hotovo dřív (body se připíšou dnes) */}
+              {group.tasks.map((task) => (
+                <TaskRow key={task.id} task={task} member={findMember(task.assignee_id)} onToggle={toggle} />
+              ))}
+            </div>
           ))}
         </Card>
       )}

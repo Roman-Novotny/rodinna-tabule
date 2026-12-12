@@ -5,23 +5,26 @@ import { useFamily } from "../family.jsx";
 import { useLive } from "../lib/useLive.js";
 import { useCalendar } from "../lib/useCalendar.js";
 import { toDay, addDays, weekStart, formatLongDate, dayLabel } from "../lib/dates.js";
-import { tasksForDay, weeklyPoints } from "../lib/tasks.js";
+import { tasksForDay, weeklyPoints, upcomingTasks, groupByDueDate } from "../lib/tasks.js";
 import { loadWeather, describeWeather, PLACE } from "../lib/weather.js";
 import { Avatar } from "../components/ui.jsx";
 import EventItem from "../components/EventItem.jsx";
 import { TaskRow } from "./TodayPage.jsx";
 
-export default function Board({ onExit }) {
+// embedded = přehled v mobilní aplikaci (světlý, bez hodin a nočního ztlumení)
+export default function Board({ onExit, embedded = false }) {
   const now = useClock();
   const today = toDay(now);
   const hour = now.getHours();
-  const isNight = hour >= 22 || hour < 6;
+  const isNight = !embedded && (hour >= 22 || hour < 6);
 
   return (
-    <div className={"board" + (isNight ? " night" : "")}>
+    <div className={"board" + (embedded ? " embedded" : "") + (isNight ? " night" : "")}>
       <header className="board-head">
         <div>
-          <div className="clock">{now.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })}</div>
+          {!embedded && (
+            <div className="clock">{now.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })}</div>
+          )}
           <div className="board-date">{formatLongDate(now)}</div>
         </div>
         <Weather />
@@ -133,8 +136,34 @@ function TasksColumn({ today }) {
           </div>
         ))}
       </section>
-
     </div>
+  );
+}
+
+// Jednorázové úkoly s termínem v příštím týdnu (jen pro přehled, neodškrtávají se)
+function UpcomingBox({ today }) {
+  const { findMember } = useFamily();
+  const [tasks] = useLive(() => api.getTasks(weekStart(today)), ["tasks"], [today]);
+  if (!tasks) return null;
+  const groups = groupByDueDate(upcomingTasks(tasks, today, 7));
+  if (groups.length === 0) return null;
+
+  return (
+    <section className="board-box">
+      <h2>🗓️ Brzy</h2>
+      {groups.map((group) => (
+        <div key={group.day}>
+          <h3>{dayLabel(group.day, today)}</h3>
+          {group.tasks.map((task) => (
+            <div key={task.id} className="upcoming-task">
+              <span className="grow">{task.title}</span>
+              {task.points > 0 && <span className="points">+{task.points}</span>}
+              <Avatar member={findMember(task.assignee_id)} size={26} />
+            </div>
+          ))}
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -165,6 +194,7 @@ function ProgramColumn({ today }) {
           );
         })}
       </section>
+      <UpcomingBox today={today} />
     </div>
   );
 }

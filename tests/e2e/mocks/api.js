@@ -17,6 +17,8 @@ const tasks = [
   { id: "t5", title: "Uklidit si pokoj", assignee_id: "m4", repeat: "none", week_days: [], due_date: d(-1), done_day: null, points: 5 },
   { id: "t6", title: "Vynést tříděný odpad", assignee_id: "m1", repeat: "weekly", week_days: [3, 6], points: 3 },
   { id: "t7", title: "Objednat dárek pro babičku", assignee_id: "m2", repeat: "none", week_days: [], due_date: d(0), done_day: null, points: 0 },
+  { id: "t8", title: "Koupit stromeček", assignee_id: "m3", repeat: "none", week_days: [], due_date: d(3), done_day: null, points: 2 },
+  { id: "t9", title: "Přihláška na tábor", assignee_id: "m1", repeat: "none", week_days: [], due_date: d(20), done_day: null, points: 0 },
 ];
 const done = [
   { task_id: "t1", day: d(0), done_by: "m4" }, { task_id: "t3", day: d(0), done_by: "m3" },

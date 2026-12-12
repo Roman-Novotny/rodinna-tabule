@@ -1,5 +1,5 @@
 // Logika úkolů – čisté funkce bez databáze (dají se snadno testovat).
-import { isoWeekday } from "./dates.js";
+import { isoWeekday, addDays } from "./dates.js";
 
 // Patří úkol do daného dne?
 export function isTaskForDay(task, day) {
@@ -26,6 +26,27 @@ export function tasksForDay(tasks, doneRows, day) {
   return tasks
     .filter((task) => isTaskForDay(task, day))
     .map((task) => ({ ...task, done: isTaskDone(task, doneRows, day) }));
+}
+
+// Nadcházející jednorázové úkoly (termín po dnešku, ještě nesplněné), seřazené podle termínu.
+// "days" omezí, jak daleko dopředu se díváme (např. 7 = týden).
+export function upcomingTasks(tasks, today, days = Infinity) {
+  const last = Number.isFinite(days) ? addDays(today, days) : null;
+  return tasks
+    .filter((task) => task.repeat === "none" && !task.done_day && task.due_date > today)
+    .filter((task) => !last || task.due_date <= last)
+    .sort((a, b) => a.due_date.localeCompare(b.due_date));
+}
+
+// Seskupí úkoly podle termínu: [{ day, tasks }]
+export function groupByDueDate(tasks) {
+  const groups = [];
+  for (const task of tasks) {
+    const last = groups[groups.length - 1];
+    if (last && last.day === task.due_date) last.tasks.push(task);
+    else groups.push({ day: task.due_date, tasks: [task] });
+  }
+  return groups;
 }
 
 // Body za týden: [{ member, points }] seřazené od nejvíc bodů

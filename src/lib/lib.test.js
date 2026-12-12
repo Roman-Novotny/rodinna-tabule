@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addDays, isoWeekday, weekStart } from "./dates.js";
-import { tasksForDay, weeklyPoints } from "./tasks.js";
+import { tasksForDay, weeklyPoints, upcomingTasks, groupByDueDate } from "./tasks.js";
 import { groupByDay, fromDbEvent } from "./events.js";
 
 test("datumy", () => {
@@ -38,6 +38,26 @@ test("úkoly na pondělí 14. 12.", () => {
 test("úkoly na úterý 15. 12.", () => {
   const ids = tasksForDay(tasks, done, "2026-12-15").map((t) => t.id + (t.done ? "✓" : ""));
   assert.deepEqual(ids, ["a", "c"]);
+});
+
+test("nadcházející úkoly", () => {
+  const future = [
+    ...tasks,
+    { id: "g", title: "Stromeček", repeat: "none", week_days: [], due_date: "2026-12-30", done_day: null, points: 0 },
+    { id: "h", title: "Dárky zabalit", repeat: "none", week_days: [], due_date: "2026-12-20", done_day: null, points: 0 },
+    { id: "i", title: "Hotovo dřív", repeat: "none", week_days: [], due_date: "2026-12-18", done_day: "2026-12-14", points: 0 },
+  ];
+  // jen budoucí, nesplněné, jednorázové; podle termínu
+  assert.deepEqual(upcomingTasks(future, "2026-12-14").map((t) => t.id), ["d", "h", "g"]);
+  // jen týden dopředu
+  assert.deepEqual(upcomingTasks(future, "2026-12-14", 7).map((t) => t.id), ["d", "h"]);
+  assert.deepEqual(upcomingTasks(future, "2026-12-14", 6).map((t) => t.id), ["d", "h"]); // 20. 12. je ještě uvnitř
+  assert.deepEqual(upcomingTasks(future, "2026-12-14", 5).map((t) => t.id), []);
+  // úkol s dnešním termínem patří do dneška, ne do nadcházejících
+  assert.deepEqual(upcomingTasks(future, "2026-12-20").map((t) => t.id), ["g"]);
+
+  const groups = groupByDueDate(upcomingTasks(future, "2026-12-14"));
+  assert.deepEqual(groups.map((g) => [g.day, g.tasks.length]), [["2026-12-20", 2], ["2026-12-30", 1]]);
 });
 
 test("body za týden", () => {

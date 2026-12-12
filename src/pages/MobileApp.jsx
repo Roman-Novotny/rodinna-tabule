@@ -8,9 +8,11 @@ import ListsPage from "./ListsPage.jsx";
 import WallPage from "./WallPage.jsx";
 import RemindersPage from "./RemindersPage.jsx";
 import SettingsPage from "./SettingsPage.jsx";
+import Board from "./Board.jsx";
 
 const TABS = [
-  { id: "today", icon: "✅", label: "Dnes" },
+  { id: "overview", icon: "🏠", label: "Přehled" },
+  { id: "today", icon: "✅", label: "Úkoly" },
   { id: "calendar", icon: "📅", label: "Kalendář" },
   { id: "lists", icon: "🛒", label: "Seznamy" },
   { id: "wall", icon: "📌", label: "Nástěnka" },
@@ -19,7 +21,7 @@ const TABS = [
 
 export default function MobileApp({ onOpenBoard }) {
   const { me, family } = useFamily();
-  const [tab, setTab] = useState("today");
+  const [tab, setTab] = useState("overview");
 
   return (
     <div className="mobile">
@@ -34,6 +36,7 @@ export default function MobileApp({ onOpenBoard }) {
       </header>
 
       <main className="content">
+        {tab === "overview" && <Board embedded />}
         {tab === "today" && <TodayPage />}
         {tab === "calendar" && <CalendarPage />}
         {tab === "lists" && <ListsPage />}

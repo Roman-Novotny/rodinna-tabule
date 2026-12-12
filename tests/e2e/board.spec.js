@@ -31,6 +31,14 @@ test("odškrtnutí úkolu prstem zvýší počet hotových", async ({ page }) =>
   await expect(tasks.getByRole("button", { name: /Zalít kytky/ })).toHaveClass(/done/);
 });
 
+test("box Brzy ukazuje úkoly na příští týden", async ({ page }) => {
+  const soon = page.locator(".board-box", { hasText: "Brzy" });
+  await expect(soon).toContainText("Koupit stromeček");
+  await expect(soon).toContainText("úterý 15. 12.");
+  await expect(soon).not.toContainText("Přihláška na tábor"); // až za 20 dní
+  await expect(page.locator(".board-box", { hasText: "Dnešní úkoly" })).not.toContainText("Koupit stromeček");
+});
+
 test("program obsahuje Google i vlastní události", async ({ page }) => {
   const program = page.locator(".board-box", { hasText: "Program" });
   await expect(program).toContainText("Hokej – zápas");

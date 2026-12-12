@@ -199,22 +199,23 @@ small { display: block; color: var(--muted); font-size: 0.8em; }
 .progress div { height: 100%; background: var(--done); transition: width 0.4s; }
 
 .board .task { padding: 10px 0; font-size: 1.05em; }
-.board .checkbox { width: 30px; height: 30px; background: transparent; border-color: #475569; }
-.board .points { background: #422006; color: #fcd34d; }
-.board .avatar-all { background: #334155; }
+.board:not(.embedded) .checkbox { width: 30px; height: 30px; background: transparent; border-color: #475569; }
+.board:not(.embedded) .points { background: #422006; color: #fcd34d; }
+.board:not(.embedded) .avatar-all { background: #334155; }
 
 .ranking { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
 .rank { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
 .rank-place { width: 1.6em; text-align: center; }
 
 .program-day { margin-bottom: 8px; }
-.program-day.today h3 { color: #fbbf24; }
-.board .event { background: rgb(255 255 255 / 0.04); font-size: 1em; }
+.board:not(.embedded) .program-day.today h3 { color: #fbbf24; }
+.board.embedded .program-day.today h3 { color: var(--accent); }
+.board:not(.embedded) .event { background: rgb(255 255 255 / 0.04); font-size: 1em; }
 
 .meal-today { font-size: 1.35em; font-weight: 600; margin: 0; }
 
 .shopping { display: flex; flex-wrap: wrap; gap: 8px; }
-.shopping button { background: #334155; border: none; border-radius: 999px; padding: 6px 14px; }
+.shopping button { background: var(--line); border: none; border-radius: 999px; padding: 6px 14px; }
 
 .board-message { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .board-message:last-child { border-bottom: none; }
@@ -228,3 +229,33 @@ small { display: block; color: var(--muted); font-size: 0.8em; }
   .clock { font-size: 3.4em; }
   .weather-days { display: none; }
 }
+
+/* Úkoly na příští dny (box „Brzy“) */
+.upcoming-task { display: flex; align-items: center; gap: 10px; padding: 6px 0; color: var(--muted); }
+
+/* =====================================================================
+   PŘEHLED V MOBILU (tabule vložená do aplikace, světlá)
+   ===================================================================== */
+.board.embedded {
+  --card: #ffffff;
+  --text: #111827;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  height: auto; min-height: 0; overflow: visible;
+  padding: 0; gap: 12px;
+  background: none; color: var(--text);
+  font-size: 1rem;
+}
+.board.embedded .board-head { background: var(--card); border-radius: var(--radius); padding: 14px 16px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); }
+.board.embedded .board-date { font-size: 1.05em; color: var(--text); font-weight: 600; margin: 0; }
+.board.embedded .weather { gap: 12px; }
+.board.embedded .weather-icon { font-size: 2.2em; }
+.board.embedded .weather-temp { font-size: 1.8em; }
+.board.embedded .weather-text { font-size: 0.85em; }
+.board.embedded .weather-days { display: none; }
+.board.embedded .board-grid { grid-template-columns: 1fr; gap: 12px; }
+.board.embedded .board-col { gap: 12px; }
+.board.embedded .board-box { border-radius: var(--radius); padding: 14px 16px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); }
+.board.embedded .board-box.grow-box { overflow: visible; }
+.board.embedded .task { font-size: 1em; }
+.board.embedded .ranking { grid-template-columns: 1fr; }
