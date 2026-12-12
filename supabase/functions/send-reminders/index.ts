@@ -114,41 +114,20 @@ async function planNext(admin: any, reminder: any, now: Date) {
   await admin.from("reminders").update({ remind_at: next.toISOString() }).eq("id", reminder.id);
 }
 
-// Upozornění přes aplikaci ntfy (každý má vlastní tajný kanál na ntfy.sh)
+// Upozornění přes aplikaci ntfy (každý má vlastní tajný kanál na ntfy.sh).
+// Posílá je databáze (funkce send_ntfy přes pg_net) – z edge funkcí ntfy.sh
+// zprávy odmítá kvůli vyčerpanému limitu na sdílených IP adresách.
 async function sendNtfy(
   // deno-lint-ignore no-explicit-any
   admin: any,
   memberIds: string[],
   message: { title: string; body: string },
 ): Promise<number> {
-  const { data: topics, error } = await admin.from("ntfy_topics").select("topic").in("member_id", memberIds);
-  if (error) ntfyLog.push("db: " + error.message);
-  let count = 0;
-  for (const { topic } of topics ?? []) {
-    try {
-      const res = await fetch("https://ntfy.sh/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          topic,
-          title: message.title,
-          message: message.body,
-          priority: 4, // vysoká: zvuk a vyskočí i při zamčeném telefonu
-          click: "https://roman-novotny.github.io/rodinna-tabule/",
-        }),
-      });
-      if (res.ok) {
-        count++;
-        ntfyLog.push("ok");
-      } else {
-        const text = await res.text();
-        ntfyLog.push(`${res.status} ${text.slice(0, 120)}`);
-        console.error("ntfy odmítl zprávu:", res.status, text);
-      }
-    } catch (e) {
-      ntfyLog.push("chyba: " + String(e).slice(0, 120));
-      console.error("ntfy se nepovedl:", e);
-    }
+  const { data, error } = await admin.rpc("send_ntfy", { member_ids: memberIds, title: message.title, body: message.body });
+  if (error) {
+    ntfyLog.push("chyba: " + error.message);
+    return 0;
   }
-  return count;
+  if (data > 0) ntfyLog.push(`odesláno z databáze: ${data}`);
+  return data ?? 0;
 }

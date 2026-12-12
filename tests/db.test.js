@@ -34,14 +34,17 @@ before(async () => {
       as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
     create publication supabase_realtime;
     create role authenticated;
+    create role anon;
     grant usage on schema auth to authenticated;
+    -- Jako v Supabase: nové tabulky a funkce mají práva automaticky (migrace je můžou odebrat)
+    alter default privileges in schema public grant all on tables to authenticated;
+    alter default privileges in schema public grant execute on functions to authenticated, anon;
   `);
   for (const file of fs.readdirSync(MIGRATIONS).sort()) {
     await db.exec(fs.readFileSync(new URL(file, MIGRATIONS), "utf8"));
   }
   await db.exec(`
     grant all on all tables in schema public to authenticated;
-    grant execute on all functions in schema public to authenticated;
     insert into auth.users values ('${ROMAN}'), ('${TABLET}'), ('${CIZI}');
   `);
 
@@ -202,4 +205,8 @@ test("ntfy kanál vidí a mění jen jeho majitel", async () => {
   await as(TABLET, "delete from ntfy_topics");
   assert.equal((await as(ROMAN, "select * from ntfy_topics")).length, 1);
   await assert.rejects(as(ROMAN, `update ntfy_topics set topic = 'kratky'`), /check/);
+});
+
+test("send_ntfy smí volat jen server, ne aplikace", async () => {
+  await assert.rejects(as(ROMAN, `select send_ntfy(array['${ROMAN}']::uuid[], 'x', 'y')`), /permission denied/);
 });
