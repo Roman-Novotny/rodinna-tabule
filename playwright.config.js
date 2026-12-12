@@ -7,6 +7,8 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:5199",
     locale: "cs-CZ",
+    // Plný Chromium (ne zkrácený headless), aby šly ověřit i oznámení
+    channel: "chromium",
     timezoneId: "Europe/Prague",
   },
   projects: [

@@ -324,3 +324,72 @@ test("upozornění přes ntfy: zapnout, odkaz na odběr, vypnout s potvrzením",
   await page.getByRole("dialog", { name: "Opravdu?" }).getByRole("button", { name: "Vypnout" }).click();
   await expect(ntfy.getByRole("button", { name: "Zapnout upozornění přes ntfy" })).toBeVisible();
 });
+
+// ---------------------------------------------------------------------
+// Push notifikace: skutečný service worker v prohlížeči
+// ---------------------------------------------------------------------
+// Doručí zprávu service workeru stejně jako Google (protokol Chromu) a vrátí zobrazená oznámení
+async function deliverPush(page, data) {
+  const cdp = await page.context().newCDPSession(page);
+  const registrationId = new Promise((resolve) =>
+    cdp.on("ServiceWorker.workerRegistrationUpdated", ({ registrations }) => {
+      const reg = registrations.find((r) => !r.isDeleted);
+      if (reg) resolve(reg.registrationId);
+    })
+  );
+  await cdp.send("ServiceWorker.enable");
+  const origin = new URL(page.url()).origin;
+  await cdp.send("ServiceWorker.deliverPushMessage", { origin, registrationId: await registrationId, data });
+}
+
+async function shownNotifications(page) {
+  return page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    return (await registration.getNotifications()).map((n) => ({ title: n.title, body: n.body, badge: n.badge }));
+  });
+}
+
+test.describe("push notifikace", () => {
+  test.beforeEach(async ({ page, context }) => {
+    await context.grantPermissions(["notifications"]);
+    // Prohlížeč v testech nemá spojení na Google – odběr nahradíme falešným
+    await page.addInitScript(() => {
+      let sub = null;
+      const fake = (key) => ({
+        endpoint: "https://fcm.googleapis.com/fcm/send/test-telefon",
+        options: { applicationServerKey: key },
+        toJSON: () => ({ endpoint: "https://fcm.googleapis.com/fcm/send/test-telefon", keys: { p256dh: "p", auth: "a" } }),
+        unsubscribe: async () => { sub = null; return true; },
+      });
+      PushManager.prototype.getSubscription = async () => sub;
+      PushManager.prototype.subscribe = async (opts) => (sub = fake(opts.applicationServerKey));
+    });
+    await page.reload();
+    await page.evaluate(() => navigator.serviceWorker.ready);
+  });
+
+  test("zpráva ze serveru se ukáže jako oznámení (i když není JSON)", async ({ page }) => {
+    await deliverPush(page, JSON.stringify({ title: "Nový úkol pro tebe", body: "Vynést koš · zadal(a) Máma" }));
+    await expect.poll(() => shownNotifications(page)).toContainEqual(
+      expect.objectContaining({ title: "Nový úkol pro tebe", body: "Vynést koš · zadal(a) Máma" })
+    );
+    await deliverPush(page, "obyčejný text");
+    await expect.poll(() => shownNotifications(page)).toContainEqual(expect.objectContaining({ title: "Rodinná tabule", body: "obyčejný text" }));
+    const [first] = await shownNotifications(page);
+    expect(first.badge).toContain("badge-96.png");
+  });
+
+  test("zapnutí notifikací, uložení odběru na server a zkouška v telefonu", async ({ page }) => {
+    await openTab(page, "Připomínky");
+    // Odběr se uložil už při otevření aplikace (povolení bylo dané)
+    await expect(page.getByText("Notifikace jsou na tomto zařízení zapnuté.")).toBeVisible();
+    await page.getByRole("button", { name: "1. Vyzkoušet oznámení v telefonu" }).click();
+    const result = page.getByRole("list", { name: "Výsledek zkoušky" });
+    await expect(result).toContainText("✓ Povolení oznámení: granted");
+    await expect(result).toContainText("✓ Service worker: běží");
+    await expect(result).toContainText("✓ Odběr v telefonu: fcm.googleapis.com");
+    await expect(result).toContainText("✓ Server tenhle telefon zná: ano");
+    await expect(result).toContainText("✓ Android oznámení přijal");
+    await expect.poll(() => shownNotifications(page)).toContainEqual(expect.objectContaining({ title: "Rodinná tabule" }));
+  });
+});

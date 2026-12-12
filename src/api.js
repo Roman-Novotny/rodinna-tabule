@@ -236,8 +236,15 @@ export function deleteReminder(id) {
   return run(supabase.from("reminders").delete().eq("id", id));
 }
 
+// Uloží odběr tohoto telefonu mně (převezme ho i od jiného člena, který tu byl přihlášený)
 export function savePushSubscription(endpoint, p256dh, auth) {
-  return run(supabase.from("push_subscriptions").upsert({ endpoint, p256dh, auth }));
+  return run(supabase.rpc("save_push_subscription", { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth }));
+}
+
+// Zná server tenhle telefon jako můj?
+export async function hasPushSubscription(endpoint) {
+  const row = await run(supabase.from("push_subscriptions").select("endpoint").eq("endpoint", endpoint).maybeSingle());
+  return Boolean(row);
 }
 
 export function deletePushSubscription(endpoint) {

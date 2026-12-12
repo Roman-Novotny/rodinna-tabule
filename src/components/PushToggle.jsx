@@ -1,17 +1,23 @@
-// Tlačítko pro zapnutí / vypnutí notifikací na tomto zařízení
+// Notifikace na tomto zařízení: zapnout / vypnout, zkouška v telefonu a ze serveru
 import { useEffect, useState } from "react";
 import Icon from "./Icon.jsx";
 import * as api from "../api.js";
-import { enablePush, disablePush, isPushEnabled, isPushSupported, localTest } from "../lib/push.js";
+import { enablePush, disablePush, isPushEnabled, isPushSupported, localTest, syncPush } from "../lib/push.js";
 
 export default function PushToggle() {
   const [enabled, setEnabled] = useState(null);
   const [error, setError] = useState("");
   const [testSent, setTestSent] = useState(false);
   const [diagnosis, setDiagnosis] = useState(null);
+  const [busy, setBusy] = useState(false);
 
+  // Nejdřív odběr zkontrolovat a obnovit, teprve pak ukázat stav (jinak by chvíli lhal „vypnuté“)
   useEffect(() => {
-    isPushEnabled().then(setEnabled).catch(() => setEnabled(false));
+    syncPush()
+      .catch(() => {})
+      .then(isPushEnabled)
+      .then(setEnabled)
+      .catch(() => setEnabled(false));
   }, []);
 
   async function toggle() {
@@ -25,6 +31,12 @@ export default function PushToggle() {
     }
   }
 
+  async function runLocalTest() {
+    setBusy(true);
+    setDiagnosis(await localTest().catch((err) => ["✗ " + err.message]));
+    setBusy(false);
+  }
+
   if (enabled === null) return null;
 
   return (
@@ -34,28 +46,24 @@ export default function PushToggle() {
       <button className={enabled ? "" : "primary"} onClick={toggle}>
         {enabled ? "Vypnout notifikace" : "Zapnout notifikace"}
       </button>
+
       {enabled && (
-        <button
-          className="test-push"
-          onClick={() => api.sendTestNotification().then(() => setTestSent(true)).catch((err) => setError(err.message))}
-        >
-          Poslat zkušební upozornění
-        </button>
+        <div className="push-tests">
+          <button onClick={runLocalTest} disabled={busy}>{busy ? "Zkouším…" : "1. Vyzkoušet oznámení v telefonu"}</button>
+          <button onClick={() => api.sendTestNotification().then(() => setTestSent(true)).catch((err) => setError(err.message))}>
+            2. Poslat zkušební upozornění ze serveru
+          </button>
+        </div>
       )}
-      {enabled && (
-        <button className="test-push" onClick={() => localTest().then(setDiagnosis).catch((err) => setDiagnosis([err.message]))}>
-          Vyzkoušet oznámení v telefonu
-        </button>
-      )}
+
       {diagnosis && (
-        <ul className="diagnosis">
+        <ul className="diagnosis" aria-label="Výsledek zkoušky">
           {diagnosis.map((line) => <li key={line}>{line}</li>)}
         </ul>
       )}
       {testSent && (
         <p className="note">
-          Do minuty by mělo přijít upozornění. Když nepřijde, zkontroluj v nastavení telefonu, že má prohlížeč
-          (nebo aplikace na ploše) povolená oznámení a že není zapnutý režim Nerušit.
+          Do minuty by mělo přijít upozornění ze serveru. Když přijde zkouška 1, ale tahle ne, napiš mi.
         </p>
       )}
       {error && <p className="note error">{error}</p>}

@@ -1,6 +1,7 @@
 // Mobilní aplikace: obrazovky přepínané spodní lištou,
 // tlačítko + otevře výběr a pak formulář ve spodním panelu.
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { syncPush } from "../lib/push.js";
 import { useFamily } from "../family.jsx";
 import { vocative } from "../lib/texts.js";
 import { Avatar, Sheet } from "../components/ui.jsx";
@@ -35,6 +36,11 @@ export default function MobileApp({ onOpenBoard }) {
   const [tab, setTab] = useState("today");
   const [adding, setAdding] = useState(null); // null | "menu" | id z ADD_OPTIONS
   const [version, setVersion] = useState(0); // po uložení znovu načte obrazovku
+
+  // Při otevření aplikace zkontrolovat a uložit odběr notifikací (opraví vyměněný odběr)
+  useEffect(() => {
+    syncPush().catch((err) => console.warn("Odběr notifikací se neobnovil:", err.message));
+  }, []);
 
   const option = ADD_OPTIONS.find((o) => o.id === adding);
   const today = new Date().toLocaleDateString("cs-CZ", { weekday: "long", day: "numeric", month: "long" });

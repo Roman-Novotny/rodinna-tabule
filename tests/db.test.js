@@ -210,3 +210,17 @@ test("ntfy kanál vidí a mění jen jeho majitel", async () => {
 test("send_ntfy smí volat jen server, ne aplikace", async () => {
   await assert.rejects(as(ROMAN, `select send_ntfy(array['${ROMAN}']::uuid[], 'x', 'y')`), /permission denied/);
 });
+
+test("odběr notifikací telefonu převezme ten, kdo je na něm přihlášený", async () => {
+  await as(ROMAN, `select save_push_subscription('https://push.example/telefon1', 'klic', 'auth')`);
+  assert.equal((await as(ROMAN, "select * from push_subscriptions where endpoint = 'https://push.example/telefon1'")).length, 1);
+
+  // Na stejném telefonu se přihlásí tablet (jiný člen) -> odběr je teď jeho
+  await as(TABLET, `select save_push_subscription('https://push.example/telefon1', 'novy', 'auth2')`);
+  assert.equal((await as(ROMAN, "select * from push_subscriptions where endpoint = 'https://push.example/telefon1'")).length, 0);
+  const [row] = await as(TABLET, "select p256dh from push_subscriptions where endpoint = 'https://push.example/telefon1'");
+  assert.equal(row.p256dh, "novy");
+  await assert.rejects(as(ROMAN, `update push_subscriptions set member_id = '${ROMAN}'`).then(async () => {
+    if ((await as(ROMAN, "select * from push_subscriptions where endpoint = 'https://push.example/telefon1'")).length === 0) throw new Error("nezmeneno");
+  }), /nezmeneno/);
+});

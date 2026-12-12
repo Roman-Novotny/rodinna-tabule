@@ -8,6 +8,10 @@ const replacements = { "/src/api.js": mock("api.js"), "/src/supabase.js": mock("
 
 export default defineConfig({
   root: fileURLToPath(new URL("../..", import.meta.url)),
+  // Veřejný klíč pro push (stejný jako na webu; není tajný)
+  define: {
+    "import.meta.env.VITE_VAPID_PUBLIC_KEY": JSON.stringify("BCh2NdtSd61mhoWQQQzbgtOoqs8176VqvpiJHi50z3p5uWJ0lXUOHyv-0xvmLLLnstboXk4pjBJu0FM3CNOzY6I"),
+  },
   plugins: [
     react(),
     {

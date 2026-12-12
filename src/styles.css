@@ -590,4 +590,7 @@ a.button.primary { background: var(--accent); color: #fff; }
 .ntfy-topic { background: var(--paper); border-radius: 8px; padding: 6px 8px; font-size: 13px; word-break: break-all; user-select: all; }
 
 .diagnosis { margin: 10px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
-.push-toggle .test-push { margin: 6px 6px 0 0; }
+
+.push-tests { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; align-items: flex-start; }
+.diagnosis { list-style: none; padding-left: 0; }
+.diagnosis li { padding: 2px 0; }
