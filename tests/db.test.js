@@ -192,3 +192,12 @@ test("svoje upozornění vidím v aplikaci, cizí ne", async () => {
   assert.equal((await as(ROMAN, "select title from notifications")).length, 0);
   assert.equal((await as(CIZI, "select title from notifications")).length, 0);
 });
+
+test("ntfy kanál vidí a mění jen jeho majitel", async () => {
+  await as(ROMAN, `insert into ntfy_topics (topic) values ('rodinna-tabule-tajnykanal12345')`);
+  assert.deepEqual(await as(ROMAN, "select topic from ntfy_topics"), [{ topic: "rodinna-tabule-tajnykanal12345" }]);
+  assert.equal((await as(TABLET, "select * from ntfy_topics")).length, 0);
+  await as(TABLET, "delete from ntfy_topics");
+  assert.equal((await as(ROMAN, "select * from ntfy_topics")).length, 1);
+  await assert.rejects(as(ROMAN, `update ntfy_topics set topic = 'kratky'`), /check/);
+});

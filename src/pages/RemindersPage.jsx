@@ -6,6 +6,7 @@ import { useFamily } from "../family.jsx";
 import { useLive } from "../lib/useLive.js";
 import { Avatar, Card, DeleteButton, Empty, MemberSelect, useConfirm } from "../components/ui.jsx";
 import PushToggle from "../components/PushToggle.jsx";
+import NtfySetup from "../components/NtfySetup.jsx";
 
 const REPEAT_LABELS = { none: "", daily: " · každý den", weekly: " · každý týden", yearly: " · každý rok" };
 
@@ -35,6 +36,7 @@ export default function RemindersPage() {
 
       <Card title="Notifikace">
         <PushToggle />
+        <NtfySetup />
       </Card>
     </>
   );

@@ -10,6 +10,7 @@ import { nextBirthday } from "../lib/month.js";
 import Sticker from "../components/Sticker.jsx";
 import Icon from "../components/Icon.jsx";
 import PushToggle from "../components/PushToggle.jsx";
+import NtfySetup from "../components/NtfySetup.jsx";
 
 export default function SettingsPage({ onOpenBoard }) {
   return (
@@ -20,6 +21,7 @@ export default function SettingsPage({ onOpenBoard }) {
       <Birthdays />
       <Card title="Notifikace">
         <PushToggle />
+        <NtfySetup />
       </Card>
       <Card title="Zobrazení">
         <p className="note">Přepne toto zařízení na velkou tabuli (jako na tabletu).</p>

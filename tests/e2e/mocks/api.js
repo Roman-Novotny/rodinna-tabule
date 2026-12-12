@@ -91,6 +91,10 @@ export const addReminder = async (reminder) => { reminders.push({ id: "n" + remi
 export const addMessage = async (text) => { messages.unshift({ id: "n" + messages.length, author_id: "m1", text, created_at: new Date().toISOString() }); };
 
 export const sendTestNotification = noop;
+let ntfy = null;
+export const getNtfyTopic = () => ok(ntfy && { topic: ntfy });
+export const setNtfyTopic = async (topic) => { ntfy = topic; };
+export const deleteNtfyTopic = async () => { ntfy = null; };
 export const getMyNotifications = () => ok([{ id: "x1", title: "Nový úkol pro tebe", body: "Vysát obývák · zadal(a) Máma", created_at: at(0, 12) }]);
 export const addList = noop, deleteList = noop, deleteDoneItems = noop, deleteEvent = noop,
   addCalendarFeed = noop, deleteCalendarFeed = noop, deleteMessage = noop, setMeal = noop,

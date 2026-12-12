@@ -65,6 +65,20 @@ export function getMyNotifications() {
   return run(supabase.from("notifications").select("*").gte("created_at", since).order("created_at", { ascending: false }).limit(10));
 }
 
+// Upozornění přes aplikaci ntfy: můj tajný kanál (null = vypnuto)
+export function getNtfyTopic() {
+  return run(supabase.from("ntfy_topics").select("topic").maybeSingle());
+}
+
+export function setNtfyTopic(topic) {
+  return run(supabase.from("ntfy_topics").upsert({ topic }, { onConflict: "member_id" }));
+}
+
+export async function deleteNtfyTopic() {
+  const { data } = await supabase.auth.getUser();
+  return run(supabase.from("ntfy_topics").delete().eq("member_id", data.user.id));
+}
+
 // Zkušební upozornění sobě (přijde do minuty)
 export function sendTestNotification() {
   return run(supabase.rpc("send_test_notification"));

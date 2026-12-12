@@ -578,3 +578,13 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .for-you-item:first-of-type { border-top: none; }
 .for-you-item b { display: block; font-size: 14.5px; }
 .for-you-item small { color: #7A6420; font-size: 13px; }
+
+/* Upozornění přes ntfy */
+.ntfy { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.ntfy-on { font-weight: 600; }
+.ntfy-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.ntfy-steps li { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.ntfy-steps a { color: var(--accent); font-weight: 600; }
+a.button { display: inline-block; padding: 10px 14px; border-radius: 12px; text-decoration: none; }
+a.button.primary { background: var(--accent); color: #fff; }
+.ntfy-topic { background: var(--paper); border-radius: 8px; padding: 6px 8px; font-size: 13px; word-break: break-all; user-select: all; }

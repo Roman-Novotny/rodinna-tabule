@@ -310,3 +310,17 @@ test("karta Pro tebe ukáže nová upozornění a jde označit jako přečtená"
   await page.reload();
   await expect(page.getByRole("region", { name: "Pro tebe" })).toHaveCount(0); // pamatuje si to
 });
+
+test("upozornění přes ntfy: zapnout, odkaz na odběr, vypnout s potvrzením", async ({ page }) => {
+  await openTab(page, "Připomínky");
+  const ntfy = page.getByLabel("Upozornění přes ntfy");
+  await ntfy.getByRole("button", { name: "Zapnout upozornění přes ntfy" }).click();
+  await expect(ntfy).toContainText("Upozornění přes ntfy jsou zapnutá");
+  const topic = await ntfy.locator(".ntfy-topic").innerText();
+  expect(topic).toMatch(/^rodinna-tabule-[a-z0-9]{24}$/);
+  await expect(ntfy.getByRole("link", { name: "Přihlásit odběr v ntfy" })).toHaveAttribute("href", "ntfy://ntfy.sh/" + topic);
+
+  await ntfy.getByRole("button", { name: "Vypnout ntfy" }).click();
+  await page.getByRole("dialog", { name: "Opravdu?" }).getByRole("button", { name: "Vypnout" }).click();
+  await expect(ntfy.getByRole("button", { name: "Zapnout upozornění přes ntfy" })).toBeVisible();
+});
