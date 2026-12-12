@@ -299,7 +299,8 @@ small { display: block; color: var(--muted); font-size: 0.8em; }
 }
 
 .board-head { display: grid; grid-template-columns: 300px 1fr 260px; gap: 22px; align-items: stretch; position: relative; }
-.board-exit { position: absolute; top: -14px; left: -18px; border: none; background: none; color: var(--muted); opacity: 0.35; padding: 4px; }
+.board-corner { position: absolute; top: -16px; left: -20px; display: flex; gap: 2px; }
+.board-corner button { border: none; background: none; color: var(--muted); opacity: 0.4; padding: 4px; }
 
 .when-day { font-size: 14px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 .clock { font-family: var(--serif); font-size: 84px; line-height: 0.95; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
@@ -411,5 +412,128 @@ small { display: block; color: var(--muted); font-size: 0.8em; }
   .side { overflow: visible; margin-top: 0; }
   .strip { grid-template-columns: 1fr 1fr; height: auto; }
   .clock { font-size: 64px; }
-  .board-exit { top: 0; left: auto; right: 0; opacity: 0.7; }
+  .board-corner { top: 0; left: auto; right: 0; }
+  .board-corner button { opacity: 0.7; }
+}
+
+/* =====================================================================
+   KALENDÁŘ: měsíc / týden s nálepkami
+   ===================================================================== */
+.sticker { flex-shrink: 0; display: inline-block; vertical-align: middle; }
+.sticker-badge { border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
+.sticker-badge.empty { width: 52px; height: 52px; background: var(--paper); color: var(--muted); }
+
+/* Přepínač (Den / Týden / Měsíc) */
+.segmented { background: #E9E0D2; border-radius: 14px; padding: 4px; display: flex; font-size: 14px; font-weight: 600; flex-shrink: 0; }
+.segmented button { border: none; background: none; padding: 8px 16px; border-radius: 10px; color: var(--muted); }
+.segmented button.active { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+.board.night .segmented { background: var(--line); }
+
+.content.no-topbar { padding-top: max(40px, calc(12px + env(safe-area-inset-top))); }
+
+.month-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.month-head h1 { font-family: var(--serif); font-size: 32px; font-weight: 600; line-height: 1.1; margin-right: auto; }
+.month-head h1 span { color: var(--muted); font-weight: 500; font-size: 0.7em; }
+.month-nav { display: flex; gap: 6px; }
+.month-nav button { width: 38px; height: 38px; border: none; border-radius: 12px; background: var(--card); display: grid; place-items: center; padding: 0; }
+.month-nav .month-today { width: auto; padding: 0 12px; font-weight: 600; color: var(--accent); }
+.month-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); font-size: 11px; color: var(--muted); font-weight: 600; text-align: center; padding-bottom: 4px; }
+.month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+
+.month-cell {
+  position: relative; overflow: hidden; border: none; padding: 4px 0; min-width: 0;
+  background: var(--card); border-radius: 12px; height: 58px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.month-cell.outside { opacity: 0.35; }
+.month-cell.selected { outline: 2px solid var(--ink); outline-offset: -2px; }
+.month-cell.birthday { background: linear-gradient(160deg, #FBE3EB, #F8D2DF); }
+.month-num { font-size: 13px; font-weight: 600; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; flex-shrink: 0; }
+.month-num.today { background: var(--accent); color: #fff; }
+.month-cell .cake { position: absolute; right: -6px; top: -4px; transform: rotate(12deg); opacity: 0.95; }
+.month:not(.wide) .month-cell .cake { display: none; }
+.cell-stickers { display: flex; justify-content: center; align-items: center; min-height: 18px; }
+.cell-stickers .sticker { margin: 0 -2px; }
+.cell-stickers .dot { margin: 0 2px; width: 7px; height: 7px; }
+
+/* Den pod mřížkou (mobil) */
+.day-panel { margin-top: 18px; }
+.day-head { display: flex; align-items: baseline; gap: 8px; margin: 0 4px 8px; }
+.day-head .day-title { font-family: var(--serif); font-size: 21px; font-weight: 600; }
+.day-head > span { font-size: 13px; color: var(--muted); font-weight: 500; }
+.day-head .link { margin-left: auto; font-size: 13px; }
+.day-cards { display: flex; flex-direction: column; gap: 8px; }
+.day-card { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 18px; background: var(--card); }
+.day-card b { display: block; font-size: 15px; }
+.day-card small { font-size: 12.5px; margin-top: 2px; }
+.day-card .dot { width: 9px; height: 9px; margin: 0; flex-shrink: 0; }
+.birthday-card { background: linear-gradient(160deg, #FBE3EB, #F6CCDB); color: #2A2420; }
+.birthday-card small { color: #8A4A60; }
+
+/* ---------- tablet (wide) ---------- */
+.board-calendar { padding: 22px 26px; }
+.month.wide { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; }
+.month.wide .month-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.month.wide .month-head { gap: 12px 16px; margin-bottom: 14px; }
+.month.wide .month-head h1 { font-size: 36px; margin-right: 0; white-space: nowrap; }
+.month.wide .board-switch { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.month.wide .rotate { border: none; background: var(--card); border-radius: 12px; padding: 9px 10px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.month.wide .segmented button { padding: 8px 12px; }
+.month.wide .rotate.on { background: var(--ink); color: var(--paper); }
+.member-filter { display: flex; gap: 5px; font-size: 12.5px; }
+.member-filter button { display: flex; align-items: center; gap: 5px; border: none; background: var(--card); padding: 6px 9px; border-radius: 999px; white-space: nowrap; }
+.member-filter button .dot { margin: 0; width: 10px; height: 10px; }
+.member-filter button.off { opacity: 0.4; text-decoration: line-through; }
+.month.wide .month-weekdays { gap: 8px; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; text-align: left; padding: 0 10px 6px; }
+.month.wide .month-grid { flex: 1; min-height: 0; gap: 8px; }
+.month.wide .month-cell { height: auto; min-height: 0; border-radius: 16px; padding: 8px 8px 6px; align-items: stretch; gap: 4px; text-align: left; }
+.month.wide .month-cell:nth-child(7n), .month.wide .month-cell:nth-child(7n-1) { background: color-mix(in srgb, var(--card) 60%, var(--paper)); }
+.month.wide .month-cell.birthday { background: linear-gradient(160deg, #FBE3EB, #F8D2DF); color: #2A2420; }
+.month.wide .month-cell.outside { opacity: 0.4; }
+.month.wide .month-cell.selected { outline-width: 2.5px; outline-offset: -2.5px; }
+.month.wide .month-num { font-family: var(--serif); font-size: 17px; width: auto; height: 24px; justify-content: start; border-radius: 0; }
+.month.wide .month-num.today { width: 28px; height: 28px; border-radius: 50%; justify-content: center; margin: -3px 0 -1px -3px; font-size: 16px; }
+.cell-items { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.chip-event {
+  display: flex; align-items: center; gap: 5px; font-size: 12px; min-width: 0; height: 26px;
+  background: color-mix(in srgb, var(--paper) 70%, transparent); border-radius: 9px; padding: 3px 6px 3px 3px; white-space: nowrap;
+}
+.month-cell.birthday .chip-event { background: rgba(255, 255, 255, 0.6); }
+.chip-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+.chip-event .dot { margin: 0; width: 7px; height: 7px; flex-shrink: 0; }
+.chip-event.multi { background: color-mix(in srgb, var(--ink) 12%, var(--paper)); }
+.chip-event.cont-left { margin-left: -8px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.chip-event.cont-right { margin-right: -8px; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.chip-more { font-size: 12px; font-weight: 600; color: var(--muted); padding-left: 4px; }
+.month.week .month-cell { justify-content: flex-start; }
+.month.week .cell-items { overflow-y: auto; }
+.month.week .chip-event { height: auto; min-height: 26px; white-space: normal; align-items: flex-start; padding: 4px 6px 4px 3px; }
+.month.week .chip-title { line-height: 1.25; }
+
+.month.wide .day-panel { margin: 0; background: var(--card); border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
+.day-weekday { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 600; }
+.month.wide .day-title { font-family: var(--serif); font-size: 40px; font-weight: 600; line-height: 1.1; }
+.month.wide .day-card { background: var(--paper); }
+.month.wide .birthday-card { background: linear-gradient(160deg, #FBE3EB, #F6CCDB); padding: 16px; border-radius: 20px; }
+.month.wide .birthday-card b { font-family: var(--serif); font-size: 22px; line-height: 1.15; }
+.month.wide .birthday-card small { font-size: 13px; }
+.day-add { margin-top: auto; border: 2px dashed var(--line); border-radius: 18px; padding: 12px; text-align: center; }
+.day-add .link { font-weight: 600; font-size: 14px; color: var(--muted); }
+.day-add-stickers { display: flex; gap: 6px; justify-content: center; margin-top: 8px; }
+.day-add-stickers button { border: none; background: var(--paper); border-radius: 10px; padding: 3px; display: grid; place-items: center; }
+
+/* Výběr nálepky ve formuláři */
+.sticker-picker { display: flex; flex-direction: column; gap: 8px; }
+.sticker-auto { display: flex; align-items: center; gap: 8px; justify-content: center; font-weight: 600; font-size: 14px; color: var(--muted); }
+.sticker-auto.active { border-color: var(--accent); color: var(--ink); }
+.sticker-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.sticker-choices.all { max-height: 220px; overflow-y: auto; }
+.sticker-choices button { padding: 4px; border-radius: 12px; display: grid; place-items: center; background: var(--card); }
+.sticker-choices button.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
+.sticker-choices .sticker-more { padding: 0 12px; font-size: 13px; font-weight: 600; color: var(--muted); }
+
+@media (max-aspect-ratio: 1/1) {
+  .month.wide { grid-template-columns: 1fr; }
+  .month.wide .month-head { flex-wrap: wrap; }
+  .month.wide .month-grid { min-height: 520px; }
 }

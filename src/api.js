@@ -131,6 +131,21 @@ export function deleteEvent(id) {
   return run(supabase.from("events").delete().eq("id", id));
 }
 
+// ---------------------------------------------------------------------
+// Narozeniny (zobrazují se v kalendáři každý rok)
+// ---------------------------------------------------------------------
+export function getBirthdays() {
+  return run(supabase.from("birthdays").select("*").order("birth_date"));
+}
+
+export function addBirthday(birthday) {
+  return run(supabase.from("birthdays").insert(birthday));
+}
+
+export function deleteBirthday(id) {
+  return run(supabase.from("birthdays").delete().eq("id", id));
+}
+
 export async function getCalendarEvents(from, to) {
   const { data, error } = await supabase.functions.invoke("calendar", {
     body: { from: from.toISOString(), to: to.toISOString() },

@@ -75,7 +75,7 @@ async function sendToRecipients(admin: any, reminder: any): Promise<number> {
 }
 
 // Jednorázová připomínka -> označit jako odeslanou.
-// Opakovaná -> posunout na další den / týden.
+// Opakovaná -> posunout na další den / týden / rok.
 // deno-lint-ignore no-explicit-any
 async function planNext(admin: any, reminder: any, now: Date) {
   if (reminder.repeat === "none") {
@@ -83,9 +83,11 @@ async function planNext(admin: any, reminder: any, now: Date) {
     return;
   }
 
-  const step = reminder.repeat === "daily" ? DAY_MS : 7 * DAY_MS;
-  let next = new Date(reminder.remind_at).getTime();
-  while (next <= now.getTime()) next += step;
+  const next = new Date(reminder.remind_at);
+  while (next.getTime() <= now.getTime()) {
+    if (reminder.repeat === "yearly") next.setUTCFullYear(next.getUTCFullYear() + 1);
+    else next.setTime(next.getTime() + (reminder.repeat === "daily" ? DAY_MS : 7 * DAY_MS));
+  }
 
-  await admin.from("reminders").update({ remind_at: new Date(next).toISOString() }).eq("id", reminder.id);
+  await admin.from("reminders").update({ remind_at: next.toISOString() }).eq("id", reminder.id);
 }

@@ -6,9 +6,9 @@ import { toDay, addDays } from "./dates.js";
 export function fromDbEvent(row) {
   if (row.all_day) {
     const day = toDay(new Date(row.starts_at));
-    return { id: row.id, title: row.title, start: day, end: addDays(day, 1), allDay: true, memberId: row.member_id };
+    return { id: row.id, title: row.title, start: day, end: addDays(day, 1), allDay: true, memberId: row.member_id, sticker: row.sticker };
   }
-  return { id: row.id, title: row.title, start: row.starts_at, end: row.ends_at, allDay: false, memberId: row.member_id };
+  return { id: row.id, title: row.title, start: row.starts_at, end: row.ends_at, allDay: false, memberId: row.member_id, sticker: row.sticker };
 }
 
 // Probíhá událost v daný den?

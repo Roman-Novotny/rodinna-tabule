@@ -1,0 +1,438 @@
+[
+  {
+    "id": "auto",
+    "nazev": "Auto / servis",
+    "podklad": "#F8E1D8",
+    "slova": [
+      "auto",
+      "servis",
+      "stk",
+      "pneu",
+      "přezutí",
+      "myčka"
+    ]
+  },
+  {
+    "id": "tankovani",
+    "nazev": "Tankování",
+    "podklad": "#FBEBD7",
+    "slova": [
+      "tankování",
+      "benzín",
+      "nafta",
+      "pumpa"
+    ]
+  },
+  {
+    "id": "kadernictvi",
+    "nazev": "Kadeřnictví",
+    "podklad": "#F8E3EA",
+    "slova": [
+      "holič",
+      "holička",
+      "kadeřník",
+      "kadeřnice",
+      "vlasy",
+      "stříhání",
+      "barber"
+    ]
+  },
+  {
+    "id": "doktor",
+    "nazev": "Doktor",
+    "podklad": "#E4EEF7",
+    "slova": [
+      "doktor",
+      "lékař",
+      "praktik",
+      "ordinace",
+      "nemocnice",
+      "prohlídka",
+      "preventivka"
+    ]
+  },
+  {
+    "id": "zubar",
+    "nazev": "Zubař",
+    "podklad": "#E4EEF7",
+    "slova": [
+      "zubař",
+      "zubařka",
+      "dentista",
+      "zuby",
+      "hygiena"
+    ]
+  },
+  {
+    "id": "leky",
+    "nazev": "Léky / lékárna",
+    "podklad": "#E3F0E5",
+    "slova": [
+      "léky",
+      "lékárna",
+      "recept",
+      "vitamíny"
+    ]
+  },
+  {
+    "id": "narozeniny",
+    "nazev": "Narozeniny",
+    "podklad": "#F8E3EA",
+    "slova": [
+      "narozeniny",
+      "oslava narozenin",
+      "výročí",
+      "dort"
+    ]
+  },
+  {
+    "id": "oslava",
+    "nazev": "Oslava / párty",
+    "podklad": "#FFF3D6",
+    "slova": [
+      "oslava",
+      "párty",
+      "mejdan",
+      "večírek",
+      "sraz"
+    ]
+  },
+  {
+    "id": "darek",
+    "nazev": "Dárek",
+    "podklad": "#F8E1D8",
+    "slova": [
+      "dárek",
+      "dárky",
+      "jmeniny",
+      "svátek",
+      "nadílka"
+    ]
+  },
+  {
+    "id": "vanoce",
+    "nazev": "Vánoce",
+    "podklad": "#E3F0E5",
+    "slova": [
+      "vánoce",
+      "štědrý den",
+      "stromeček",
+      "besídka"
+    ]
+  },
+  {
+    "id": "skola",
+    "nazev": "Škola",
+    "podklad": "#E4EEF7",
+    "slova": [
+      "škola",
+      "třídní schůzky",
+      "písemka",
+      "test",
+      "zkouška",
+      "maturita",
+      "výuka"
+    ]
+  },
+  {
+    "id": "kniha",
+    "nazev": "Čtení / knihovna",
+    "podklad": "#ECE6F6",
+    "slova": [
+      "knihovna",
+      "čtení",
+      "kniha",
+      "úkoly"
+    ]
+  },
+  {
+    "id": "prace",
+    "nazev": "Práce",
+    "podklad": "#EFE6DA",
+    "slova": [
+      "práce",
+      "směna",
+      "služba",
+      "home office",
+      "pohovor"
+    ]
+  },
+  {
+    "id": "porada",
+    "nazev": "Schůzka",
+    "podklad": "#E4EEF7",
+    "slova": [
+      "schůzka",
+      "porada",
+      "meeting",
+      "sraz",
+      "konzultace"
+    ]
+  },
+  {
+    "id": "fotbal",
+    "nazev": "Sport / fotbal",
+    "podklad": "#E3F0E5",
+    "slova": [
+      "fotbal",
+      "zápas",
+      "trénink",
+      "sport",
+      "florbal"
+    ]
+  },
+  {
+    "id": "hokej",
+    "nazev": "Hokej",
+    "podklad": "#E4EEF7",
+    "slova": [
+      "hokej",
+      "hokejový",
+      "zimák",
+      "bruslení",
+      "brusle"
+    ]
+  },
+  {
+    "id": "plavani",
+    "nazev": "Plavání",
+    "podklad": "#DFF1EF",
+    "slova": [
+      "plavání",
+      "bazén",
+      "aquapark",
+      "koupaliště"
+    ]
+  },
+  {
+    "id": "posilovna",
+    "nazev": "Posilovna",
+    "podklad": "#ECE6F6",
+    "slova": [
+      "posilovna",
+      "fitko",
+      "gym",
+      "cvičení",
+      "jóga"
+    ]
+  },
+  {
+    "id": "kolo",
+    "nazev": "Kolo",
+    "podklad": "#E3F0E5",
+    "slova": [
+      "kolo",
+      "cyklovýlet",
+      "cyklistika"
+    ]
+  },
+  {
+    "id": "vylet",
+    "nazev": "Výlet / hory",
+    "podklad": "#E3F0E5",
+    "slova": [
+      "výlet",
+      "hory",
+      "túra",
+      "procházka",
+      "chata",
+      "lyže"
+    ]
+  },
+  {
+    "id": "dovolena",
+    "nazev": "Dovolená",
+    "podklad": "#FBEBD7",
+    "slova": [
+      "dovolená",
+      "prázdniny",
+      "odjezd",
+      "cesta",
+      "kufr",
+      "balení"
+    ]
+  },
+  {
+    "id": "letadlo",
+    "nazev": "Letadlo",
+    "podklad": "#E4EEF7",
+    "slova": [
+      "letadlo",
+      "let",
+      "letiště"
+    ]
+  },
+  {
+    "id": "vlak",
+    "nazev": "Vlak / bus",
+    "podklad": "#F8E1D8",
+    "slova": [
+      "vlak",
+      "autobus",
+      "bus",
+      "nádraží",
+      "mhd"
+    ]
+  },
+  {
+    "id": "kino",
+    "nazev": "Kino",
+    "podklad": "#F8E1D8",
+    "slova": [
+      "kino",
+      "film",
+      "divadlo",
+      "představení",
+      "koncert"
+    ]
+  },
+  {
+    "id": "hudba",
+    "nazev": "Hudba / kroužek",
+    "podklad": "#ECE6F6",
+    "slova": [
+      "hudba",
+      "kroužek",
+      "klavír",
+      "kytara",
+      "zpěv",
+      "zuš",
+      "koncert"
+    ]
+  },
+  {
+    "id": "vecere",
+    "nazev": "Večeře / restaurace",
+    "podklad": "#FBEBD7",
+    "slova": [
+      "večeře",
+      "oběd",
+      "restaurace",
+      "hospoda",
+      "grilovačka"
+    ]
+  },
+  {
+    "id": "nakup",
+    "nazev": "Velký nákup",
+    "podklad": "#E3F0E5",
+    "slova": [
+      "nákup",
+      "nakupování",
+      "obchod",
+      "kaufland",
+      "lidl",
+      "tesco"
+    ]
+  },
+  {
+    "id": "uklid",
+    "nazev": "Úklid",
+    "podklad": "#DFF1EF",
+    "slova": [
+      "úklid",
+      "uklízení",
+      "mytí oken",
+      "generálka",
+      "praní"
+    ]
+  },
+  {
+    "id": "zahrada",
+    "nazev": "Zahrada",
+    "podklad": "#E3F0E5",
+    "slova": [
+      "zahrada",
+      "sekání",
+      "kytky",
+      "sázení",
+      "chalupa"
+    ]
+  },
+  {
+    "id": "pes",
+    "nazev": "Pes / veterinář",
+    "podklad": "#EFE6DA",
+    "slova": [
+      "pes",
+      "veterinář",
+      "venčení",
+      "očkování psa",
+      "kočka",
+      "zvíře"
+    ]
+  },
+  {
+    "id": "dopis",
+    "nazev": "Pošta / úřad",
+    "podklad": "#FFF3D6",
+    "slova": [
+      "pošta",
+      "balík",
+      "úřad",
+      "dopis",
+      "doporučený"
+    ]
+  },
+  {
+    "id": "platba",
+    "nazev": "Platba / účet",
+    "podklad": "#FFF3D6",
+    "slova": [
+      "platba",
+      "zaplatit",
+      "faktura",
+      "nájem",
+      "splátka",
+      "účet",
+      "výplata"
+    ]
+  },
+  {
+    "id": "svatba",
+    "nazev": "Svatba",
+    "podklad": "#F8E3EA",
+    "slova": [
+      "svatba",
+      "výročí svatby",
+      "zásnuby"
+    ]
+  },
+  {
+    "id": "navsteva",
+    "nazev": "Návštěva",
+    "podklad": "#F8E1D8",
+    "slova": [
+      "návštěva",
+      "babička",
+      "děda",
+      "u babičky",
+      "rodina",
+      "příbuzní"
+    ]
+  },
+  {
+    "id": "kytka",
+    "nazev": "Jmeniny / kytka",
+    "podklad": "#F8E3EA",
+    "slova": [
+      "jmeniny",
+      "svátek",
+      "kytka",
+      "kytice",
+      "máma"
+    ]
+  },
+  {
+    "id": "telefon",
+    "nazev": "Zavolat",
+    "podklad": "#DFF1EF",
+    "slova": [
+      "zavolat",
+      "volat",
+      "telefon",
+      "hovor",
+      "videohovor"
+    ]
+  }
+]

@@ -9,7 +9,11 @@ export type CalEvent = {
   allDay: boolean;
 };
 
-const MAX_OCCURRENCES = 500; // pojistka proti nekonečným opakováním
+// Pojistky proti nekonečným opakováním. Výskyty se procházejí od začátku série,
+// takže limit musí stačit i na dlouholeté série (denní událost 30 let ≈ 11 000 výskytů)
+// – jinak by se v dalších měsících opakované události ztratily.
+const MAX_STEPS = 50000;
+const MAX_RESULTS = 1000;
 
 export function parseIcs(text: string, from: Date, to: Date): CalEvent[] {
   const root = new ICAL.Component(ICAL.parse(text));
@@ -50,7 +54,7 @@ export function parseIcs(text: string, from: Date, to: Date): CalEvent[] {
     }
 
     const it = ev.iterator();
-    for (let i = 0; i < MAX_OCCURRENCES; i++) {
+    for (let i = 0; i < MAX_STEPS && result.length < MAX_RESULTS; i++) {
       const next = it.next();
       if (!next || next.compare(rangeEnd) >= 0) break;
       const occ = ev.getOccurrenceDetails(next);

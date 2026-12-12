@@ -32,8 +32,12 @@ const events = [
   { id: "e1", title: "Vánoční trhy na náměstí", starts_at: at(0, 17), ends_at: at(0, 19), all_day: false, member_id: null },
   { id: "e2", title: "Zubař", starts_at: at(2, 8, 30), ends_at: at(2, 9), all_day: false, member_id: "m4" },
   { id: "e3", title: "Vánoční besídka", starts_at: at(4, 0), ends_at: null, all_day: true, member_id: "m4" },
+  { id: "e4", title: "Večeře venku", starts_at: at(6, 19), ends_at: at(6, 21), all_day: false, member_id: null },
+  { id: "e5", title: "Film s dětmi", starts_at: at(8, 16), ends_at: null, all_day: false, member_id: "m2", sticker: "kino" },
 ];
 const google = [
+  { title: "STK", start: at(-1, 9), end: at(-1, 10), allDay: false, memberId: "m3" },
+  { title: "Hory – chata", start: d(16), end: d(19), allDay: true, memberId: null },
   { title: "Hokej – zápas", start: at(0, 15), end: at(0, 16, 30), allDay: false, memberId: "m1" },
   { title: "Návštěva u babičky", start: at(1, 14), end: at(1, 18), allDay: false, memberId: "m2" },
   { title: "Porada", start: at(2, 10), end: at(2, 11), allDay: false, memberId: "m3" },
@@ -54,6 +58,10 @@ export const getLists = () => ok(lists);
 export const getListItems = () => ok(items);
 export const getEvents = () => ok(events);
 export const getCalendarEvents = () => ok(google);
+const birthdays = [{ id: "b1", name: "Táta", birth_date: "1981-12-18", member_id: "m3" }];
+export const getBirthdays = () => ok(birthdays);
+export const addBirthday = async (b) => { birthdays.push({ id: "n" + birthdays.length, member_id: null, ...b }); };
+export const deleteBirthday = async (id) => { birthdays.splice(birthdays.findIndex((b) => b.id === id), 1); };
 export const getCalendarFeeds = () => ok([{ id: "c1", name: "Můj Google Kalendář" }]);
 export const getMessages = (n) => ok(messages.slice(0, n));
 export const getMeals = () => ok(meals);

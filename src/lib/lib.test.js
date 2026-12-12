@@ -119,3 +119,63 @@ test("události po dnech", () => {
     [],
   ]);
 });
+
+// ---------------------------------------------------------------------
+// Měsíční kalendář, nálepky, narozeniny
+// ---------------------------------------------------------------------
+import { pickSticker, stickerFor, normalize, STICKERS } from "./stickers.js";
+import { monthGrid, shiftMonth, birthdaysOnDay, nextBirthday } from "./month.js";
+
+test("nálepka podle názvu", () => {
+  assert.equal(pickSticker("Zubař Ema"), "zubar");
+  assert.equal(pickSticker("STK"), "auto");
+  assert.equal(pickSticker("Holič"), "kadernictvi");
+  assert.equal(pickSticker("Oběd u babičky"), "navsteva"); // delší shoda vyhrává nad „oběd“
+  assert.equal(pickSticker("Hokej – zápas"), "hokej"); // stejná délka -> dřív v názvu
+  assert.equal(pickSticker("VELKÝ NÁKUP v Lidlu"), "nakup");
+  assert.equal(pickSticker("Výlet na hory"), "vylet"); // ne „let“ (krátké slovo musí stát samo)
+  assert.equal(pickSticker("Mikuláš"), null);
+  assert.equal(pickSticker(""), null);
+  assert.equal(stickerFor({ title: "Zubař", sticker: "kino" }), "kino"); // ruční výběr má přednost
+  assert.equal(normalize("Štědrý DEN"), "stedry den");
+  assert.equal(STICKERS.length, 36);
+});
+
+test("mřížka měsíce začíná v pondělí", () => {
+  const dec = monthGrid(2026, 11); // prosinec 2026: 1. 12. je úterý
+  assert.equal(dec[0], "2026-11-30");
+  assert.equal(dec.length, 35);
+  assert.equal(dec[34], "2027-01-03");
+
+  const feb = monthGrid(2027, 1); // únor 2027 začíná pondělím, přesto aspoň 5 řádků
+  assert.equal(feb[0], "2027-02-01");
+  assert.equal(feb.length, 35);
+
+  const may = monthGrid(2027, 4); // květen 2027 začíná sobotou -> 6 řádků
+  assert.equal(may[0], "2027-04-26");
+  assert.equal(may.length, 42);
+});
+
+test("posun měsíce přes přelom roku (libovolně daleko)", () => {
+  assert.deepEqual(shiftMonth(2026, 11, 1), { year: 2027, month: 0 });
+  assert.deepEqual(shiftMonth(2027, 0, -1), { year: 2026, month: 11 });
+  assert.deepEqual(shiftMonth(2026, 11, 120), { year: 2036, month: 11 });
+  assert.deepEqual(shiftMonth(2026, 11, -300), { year: 2001, month: 11 });
+  assert.equal(monthGrid(2050, 0)[0], "2049-12-27");
+});
+
+test("narozeniny každý rok s věkem", () => {
+  const people = [
+    { name: "Táta", birth_date: "1981-12-18" },
+    { name: "Ema", birth_date: "2016-02-29" },
+  ];
+  assert.deepEqual(birthdaysOnDay(people, "2026-12-18").map((b) => [b.name, b.age]), [["Táta", 45]]);
+  assert.deepEqual(birthdaysOnDay(people, "2040-12-18").map((b) => b.age), [59]);
+  assert.deepEqual(birthdaysOnDay(people, "1980-12-18"), []); // ještě nenarozený
+  assert.deepEqual(birthdaysOnDay(people, "2027-02-28").map((b) => [b.name, b.age]), [["Ema", 11]]);
+  assert.deepEqual(birthdaysOnDay(people, "2028-02-28"), []); // přestupný rok -> 29. 2.
+  assert.deepEqual(birthdaysOnDay(people, "2028-02-29").map((b) => b.age), [12]);
+  assert.equal(nextBirthday("1981-12-18", "2026-12-12"), "2026-12-18");
+  assert.equal(nextBirthday("1981-12-18", "2026-12-18"), "2027-12-18");
+  assert.equal(nextBirthday("2016-02-29", "2026-12-12"), "2027-02-28");
+});

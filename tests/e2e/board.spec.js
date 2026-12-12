@@ -101,6 +101,42 @@ test("vlastní ikony místo emoji", async ({ page }) => {
   expect(userText).not.toMatch(/\p{Extended_Pictographic}/u);
 });
 
+test("kalendář na tabletu: měsíc, filtr členů, týden a zpět na Den", async ({ page }) => {
+  await page.getByRole("button", { name: "Kalendář" }).click();
+  await expect(page.getByRole("heading", { name: "Prosinec 2026" })).toBeVisible();
+  const day14 = page.getByRole("button", { name: /^pondělí 14. prosince 2026/ });
+  await expect(day14).toContainText("Zubař");
+
+  await page.getByRole("button", { name: "Ema", exact: true }).click(); // skrýt Emu
+  await expect(day14).not.toContainText("Zubař");
+  await expect(day14).toContainText("Porada");
+
+  await page.getByRole("button", { name: /^pátek 18. prosince 2026/ }).click();
+  const panel = page.getByRole("complementary", { name: "Vybraný den" });
+  await expect(panel).toContainText("Táta má narozeniny");
+  await expect(panel).toContainText("45 let");
+
+  await page.getByRole("button", { name: "Přidat událost s nálepkou hokej" }).click();
+  await expect(page.getByRole("dialog", { name: "Nová událost" }).getByRole("radio", { name: "Hokej" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "Zavřít" }).click();
+
+  await page.getByRole("tab", { name: "Týden" }).click();
+  await expect(page.getByRole("heading", { name: "7.–13. prosince 2026" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^sobota 12. prosince 2026/ })).toContainText("15:00 Hokej – zápas");
+
+  await page.getByRole("tab", { name: "Den", exact: true }).click();
+  await expect(page.getByText("13:24", { exact: true })).toBeVisible();
+});
+
+test("střídání: měsíc se sám střídá s hlavní obrazovkou", async ({ page }) => {
+  await page.getByRole("button", { name: "Kalendář" }).click();
+  await page.getByRole("button", { name: "Střídat" }).click();
+  await page.clock.runFor(61 * 1000);
+  await expect(page.getByText("Dobré odpoledne, Novákovi")).toBeVisible();
+  await page.clock.runFor(60 * 1000);
+  await expect(page.getByRole("heading", { name: "Prosinec 2026" })).toBeVisible();
+});
+
 test.describe("noční režim", () => {
   test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(new Date("2026-12-12T23:10:00+01:00"));

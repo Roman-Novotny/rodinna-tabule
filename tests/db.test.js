@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 
-const MIGRATION = new URL("../supabase/migrations/20261212000000_init.sql", import.meta.url);
+// Všechny migrace v pořadí podle názvu (jako je spouští Supabase)
+const MIGRATIONS = new URL("../supabase/migrations/", import.meta.url);
 
 const ROMAN = "11111111-1111-1111-1111-111111111111";
 const TABLET = "22222222-2222-2222-2222-222222222222";
@@ -35,7 +36,9 @@ before(async () => {
     create role authenticated;
     grant usage on schema auth to authenticated;
   `);
-  await db.exec(fs.readFileSync(MIGRATION, "utf8"));
+  for (const file of fs.readdirSync(MIGRATIONS).sort()) {
+    await db.exec(fs.readFileSync(new URL(file, MIGRATIONS), "utf8"));
+  }
   await db.exec(`
     grant all on all tables in schema public to authenticated;
     grant execute on all functions in schema public to authenticated;
@@ -98,4 +101,27 @@ test("jídelníček: jeden záznam na den (upsert)", async () => {
                    on conflict (family_id, day) do update set text = excluded.text`);
   const meals = await as(TABLET, "select text from meals");
   assert.deepEqual(meals, [{ text: "Řízek" }]);
+});
+
+test("narozeniny vidí celá rodina, cizí rodina ne", async () => {
+  await as(ROMAN, `insert into birthdays (name, birth_date) values ('Táta', '1981-12-18')`);
+  assert.deepEqual(await as(TABLET, "select name, birth_date::text as d from birthdays"), [{ name: "Táta", d: "1981-12-18" }]);
+  assert.equal((await as(CIZI, "select * from birthdays")).length, 0);
+
+  const [{ family_id }] = (await db.query(`select family_id from members where id = '${ROMAN}'`)).rows;
+  await assert.rejects(
+    as(CIZI, `insert into birthdays (name, birth_date, family_id) values ('Hack', '2000-01-01', '${family_id}')`),
+    /row-level security/
+  );
+  await as(CIZI, "delete from birthdays");
+  assert.equal((await as(ROMAN, "select * from birthdays")).length, 1);
+});
+
+test("událost si pamatuje ručně vybranou nálepku, připomínka jde opakovat každý rok", async () => {
+  await as(ROMAN, `insert into events (title, starts_at, sticker) values ('Prohlídka', now(), 'zubar'), ('Kino', now(), null)`);
+  const events = await as(TABLET, "select title, sticker from events order by title");
+  assert.deepEqual(events, [{ title: "Kino", sticker: null }, { title: "Prohlídka", sticker: "zubar" }]);
+
+  await as(ROMAN, `insert into reminders (text, remind_at, repeat) values ('Zítra má narozeniny Táta', now(), 'yearly')`);
+  await assert.rejects(as(ROMAN, `insert into reminders (text, remind_at, repeat) values ('x', now(), 'monthly')`), /check/);
 });

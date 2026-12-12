@@ -7,7 +7,7 @@ import { useLive } from "../lib/useLive.js";
 import { Avatar, Card, DeleteButton, Empty, MemberSelect } from "../components/ui.jsx";
 import PushToggle from "../components/PushToggle.jsx";
 
-const REPEAT_LABELS = { none: "", daily: " · každý den", weekly: " · každý týden" };
+const REPEAT_LABELS = { none: "", daily: " · každý den", weekly: " · každý týden", yearly: " · každý rok" };
 
 export default function RemindersPage() {
   const { findMember } = useFamily();
@@ -75,6 +75,7 @@ export function ReminderForm({ onSaved }) {
           <option value="none">Jednou</option>
           <option value="daily">Každý den</option>
           <option value="weekly">Každý týden</option>
+          <option value="yearly">Každý rok</option>
         </select>
       </div>
       <button className="primary">Naplánovat</button>

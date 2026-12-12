@@ -6,7 +6,8 @@ import { vocative } from "../lib/texts.js";
 import { Avatar, Sheet } from "../components/ui.jsx";
 import Icon from "../components/Icon.jsx";
 import TodayPage, { TaskForm } from "./TodayPage.jsx";
-import CalendarPage, { EventForm } from "./CalendarPage.jsx";
+import CalendarPage from "./CalendarPage.jsx";
+import EventForm from "../components/EventForm.jsx";
 import ListsPage, { ListItemForm } from "./ListsPage.jsx";
 import WallPage, { MessageForm } from "./WallPage.jsx";
 import RemindersPage, { ReminderForm } from "./RemindersPage.jsx";
@@ -45,6 +46,7 @@ export default function MobileApp({ onOpenBoard }) {
 
   return (
     <div className="mobile">
+      {tab !== "calendar" && (
       <header className="topbar">
         <div>
           <small className="topbar-date">{today}</small>
@@ -54,8 +56,9 @@ export default function MobileApp({ onOpenBoard }) {
           <Avatar member={me} size={44} />
         </button>
       </header>
+      )}
 
-      <main className="content" key={version}>
+      <main className={"content" + (tab === "calendar" ? " no-topbar" : "")} key={version}>
         {tab === "today" && <TodayPage onOpenLists={() => setTab("lists")} onOpenBoard={onOpenBoard} />}
         {tab === "calendar" && <CalendarPage />}
         {tab === "lists" && <ListsPage />}

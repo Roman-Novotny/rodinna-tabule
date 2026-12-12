@@ -11,12 +11,80 @@ import { greeting, lateLabel, countdown } from "../lib/texts.js";
 import { loadWeather, describeWeather, PLACE } from "../lib/weather.js";
 import { Avatar, Ring, TaskCard } from "../components/ui.jsx";
 import Icon from "../components/Icon.jsx";
+import MonthCalendar from "../components/MonthCalendar.jsx";
+
+// Obrazovky tabule: Den (hlavní), Týden, Měsíc. Měsíc se může sám střídat s hlavní.
+const ROTATE_KEY = "boardRotate";
+const ROTATE_MS = 60 * 1000;
 
 export default function Board({ onExit }) {
   const now = useClock();
-  const today = toDay(now);
   const hour = now.getHours();
   const isNight = hour >= 22 || hour < 6;
+  const [screen, setScreen] = useState("den"); // "den" | "tyden" | "mesic"
+  const [rotate, setRotate] = useState(() => readSetting(ROTATE_KEY));
+
+  // Střídání hlavní obrazovky a měsíce (nastavení si pamatuje tablet)
+  useEffect(() => {
+    if (!rotate) return;
+    const timer = setInterval(() => setScreen((s) => (s === "den" ? "mesic" : "den")), ROTATE_MS);
+    return () => clearInterval(timer);
+  }, [rotate]);
+
+  function toggleRotate() {
+    writeSetting(ROTATE_KEY, !rotate);
+    setRotate(!rotate);
+  }
+
+  if (screen === "den") {
+    return <DayBoard now={now} isNight={isNight} onExit={onExit} onCalendar={() => setScreen("mesic")} />;
+  }
+
+  return (
+    <div className={"board board-calendar" + (isNight ? " night" : "")}>
+      <MonthCalendar
+        key={screen}
+        wide
+        mode={screen === "tyden" ? "week" : "month"}
+        switcher={
+          <div className="board-switch">
+            <div className="segmented" role="tablist" aria-label="Obrazovka tabule">
+              {[["den", "Den"], ["tyden", "Týden"], ["mesic", "Měsíc"]].map(([id, label]) => (
+                <button key={id} role="tab" aria-selected={screen === id} className={screen === id ? "active" : ""} onClick={() => setScreen(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button className={"rotate" + (rotate ? " on" : "")} aria-pressed={rotate} onClick={toggleRotate} title="Střídat měsíc s hlavní obrazovkou">
+              Střídat
+            </button>
+          </div>
+        }
+      />
+    </div>
+  );
+}
+
+// Nastavení jen pro toto zařízení (localStorage může být zakázaný)
+function readSetting(key) {
+  try {
+    return localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeSetting(key, on) {
+  try {
+    localStorage.setItem(key, on ? "1" : "0");
+  } catch {
+    // nevadí, jen se nastavení nezapamatuje
+  }
+}
+
+// Hlavní obrazovka tabule (dnešek)
+function DayBoard({ now, isNight, onExit, onCalendar }) {
+  const today = toDay(now);
 
   const { members } = useFamily();
   const fromDayValue = weekStart(today);
@@ -44,11 +112,16 @@ export default function Board({ onExit }) {
         <When now={now} />
         <Timeline now={now} events={calendar.days[0]?.events || []} />
         <Weather />
-        {onExit && (
-          <button className="board-exit" onClick={onExit} aria-label="Zpět do aplikace">
-            <Icon name="nastaveni" size={22} />
+        <div className="board-corner">
+          {onExit && (
+            <button onClick={onExit} aria-label="Zpět do aplikace">
+              <Icon name="nastaveni" size={22} />
+            </button>
+          )}
+          <button onClick={onCalendar} aria-label="Kalendář">
+            <Icon name="kalendar" size={22} />
           </button>
-        )}
+        </div>
       </header>
 
       <div className="board-body">

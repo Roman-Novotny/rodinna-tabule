@@ -156,3 +156,74 @@ test("všechny záložky se otevřou bez chyby", async ({ page }) => {
   await page.getByRole("button", { name: "Nastavení" }).click();
   await expect(page.locator(".join-code")).toHaveText("K7Q2XM");
 });
+
+// ---------------------------------------------------------------------
+// Měsíční kalendář
+// ---------------------------------------------------------------------
+async function openMonth(page) {
+  await openTab(page, "Kalendář");
+  await page.getByRole("tab", { name: "Měsíc" }).click();
+}
+const cell = (page, label) => page.getByRole("button", { name: new RegExp("^" + label) });
+
+test("kalendář: přepnutí na měsíc a výběr dne s narozeninami", async ({ page }) => {
+  await openTab(page, "Kalendář");
+  await expect(page.getByRole("tab", { name: "Týden" })).toHaveAttribute("aria-selected", "true"); // výchozí seznam
+  await page.getByRole("tab", { name: "Měsíc" }).click();
+  await expect(page.getByRole("heading", { name: "Prosinec 2026" })).toBeVisible();
+
+  await cell(page, "pátek 18. prosince 2026").click();
+  const day = page.getByRole("complementary", { name: "Vybraný den" });
+  await expect(day).toContainText("Pátek 18. 12.");
+  await expect(day).toContainText("2 události");
+  await expect(day).toContainText("Táta má narozeniny");
+  await expect(day).toContainText("45 let");
+  await expect(day).toContainText("Večeře venku");
+  await expect(day.locator("img[src$='vecere.svg']")).toBeVisible(); // nálepka podle názvu
+});
+
+test("kalendář: nálepky v buňkách (automaticky i ručně vybraná)", async ({ page }) => {
+  await openMonth(page);
+  await expect(cell(page, "pondělí 14. prosince 2026").locator("img[src$='zubar.svg']")).toBeVisible();
+  await expect(cell(page, "pátek 11. prosince 2026").locator("img[src$='auto.svg']")).toBeVisible(); // „STK“
+  await expect(cell(page, "neděle 20. prosince 2026").locator("img[src$='kino.svg']")).toBeVisible(); // ručně
+});
+
+test("kalendář: jde listovat libovolně daleko a narozeniny jsou každý rok", async ({ page }) => {
+  await openMonth(page);
+  for (let i = 0; i < 12; i++) await page.getByRole("button", { name: "Další" }).click();
+  await expect(page.getByRole("heading", { name: "Prosinec 2027" })).toBeVisible();
+  await cell(page, "sobota 18. prosince 2027").click();
+  await expect(page.getByRole("complementary", { name: "Vybraný den" })).toContainText("46 let");
+
+  for (let i = 0; i < 30; i++) await page.getByRole("button", { name: "Předchozí" }).click();
+  await expect(page.getByRole("heading", { name: "Červen 2025" })).toBeVisible();
+  await page.locator(".month-nav").getByRole("button", { name: "Dnes" }).click();
+  await expect(page.getByRole("heading", { name: "Prosinec 2026" })).toBeVisible();
+});
+
+test("nová událost s ručně vybranou nálepkou", async ({ page }) => {
+  const sheet = await openForm(page, "Událost");
+  await sheet.getByPlaceholder("Co se děje?").fill("Prohlídka");
+  await expect(sheet.getByRole("radio", { name: /Automaticky/ })).toHaveAttribute("aria-checked", "true");
+  await sheet.getByRole("button", { name: "Další…" }).click();
+  await sheet.getByRole("radio", { name: "Zubař" }).click();
+  await sheet.getByRole("button", { name: "Přidat do kalendáře" }).click();
+  await openTab(page, "Kalendář");
+  await expect(page.locator(".event", { hasText: "Prohlídka" }).locator("img[src$='zubar.svg']")).toBeVisible();
+});
+
+test("narozeniny v nastavení s připomínkou každý rok", async ({ page }) => {
+  await page.getByRole("button", { name: "Nastavení" }).click();
+  await page.getByPlaceholder("Jméno (např. Babička)").fill("Babička");
+  await page.getByLabel("Datum narození").fill("1950-12-20");
+  await page.getByRole("button", { name: "Přidat narozeniny" }).click();
+  await expect(page.locator(".row", { hasText: "Babička" })).toContainText("20. 12. 1950");
+
+  await openTab(page, "Připomínky");
+  await expect(page.locator(".row", { hasText: "Zítra má narozeniny Babička" })).toContainText("každý rok");
+
+  await openMonth(page);
+  await cell(page, "neděle 20. prosince 2026").click();
+  await expect(page.getByRole("complementary", { name: "Vybraný den" })).toContainText("Babička má narozeniny");
+});

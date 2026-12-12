@@ -4,7 +4,10 @@ import * as api from "../api.js";
 import { supabase } from "../supabase.js";
 import { useFamily } from "../family.jsx";
 import { useLive } from "../lib/useLive.js";
-import { Card, ColorPicker, DeleteButton, Empty } from "../components/ui.jsx";
+import { Card, ColorPicker, DeleteButton, Empty, MemberSelect } from "../components/ui.jsx";
+import { toDay, fromDay } from "../lib/dates.js";
+import { nextBirthday } from "../lib/month.js";
+import Sticker from "../components/Sticker.jsx";
 import Icon from "../components/Icon.jsx";
 import PushToggle from "../components/PushToggle.jsx";
 
@@ -14,6 +17,7 @@ export default function SettingsPage({ onOpenBoard }) {
       <Profile />
       <Invite />
       <CalendarFeeds />
+      <Birthdays />
       <Card title="Notifikace">
         <PushToggle />
       </Card>
@@ -100,6 +104,62 @@ function CalendarFeeds() {
           required
         />
         <button className="primary">Přidat kalendář</button>
+      </form>
+    </Card>
+  );
+}
+
+// Narozeniny: ukazují se v kalendáři každý rok; volitelně připomínka den předem
+function Birthdays() {
+  const { members, findMember } = useFamily();
+  const [birthdays, reload] = useLive(api.getBirthdays, ["birthdays"]);
+  const [name, setName] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const [member, setMember] = useState(null);
+  const [remind, setRemind] = useState(true);
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    await api.addBirthday({ name: name.trim(), birth_date: birthDate, member_id: member });
+
+    // Připomínka "Zítra má narozeniny …" den předem v 18:00, opakuje se každý rok
+    if (remind) {
+      const when = fromDay(nextBirthday(birthDate, toDay()));
+      when.setDate(when.getDate() - 1);
+      when.setHours(18, 0, 0, 0);
+      await api.addReminder({ text: `Zítra má narozeniny ${name.trim()}`, remind_at: when.toISOString(), member_id: null, repeat: "yearly" });
+    }
+    setName("");
+    setBirthDate("");
+    setMember(null);
+    reload();
+  }
+
+  return (
+    <Card title="Narozeniny">
+      {birthdays && birthdays.length === 0 && <Empty>Zatím žádné narozeniny</Empty>}
+      {birthdays?.map((b) => (
+        <div key={b.id} className="row">
+          <Sticker id="narozeniny" size={26} />
+          <div className="grow">
+            {b.name}
+            <small>{fromDay(b.birth_date).toLocaleDateString("cs-CZ")}{findMember(b.member_id) && ` · ${findMember(b.member_id).name}`}</small>
+          </div>
+          <DeleteButton label={`Smazat narozeniny ${b.name}`} onClick={() => api.deleteBirthday(b.id).then(reload)} />
+        </div>
+      ))}
+
+      <form className="form" onSubmit={handleSubmit}>
+        <input placeholder="Jméno (např. Babička)" value={name} onChange={(e) => setName(e.target.value)} required />
+        <div className="form-row">
+          <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} required aria-label="Datum narození" />
+          <MemberSelect members={members} value={member} onChange={setMember} emptyLabel="Není v aplikaci" />
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={remind} onChange={(e) => setRemind(e.target.checked)} />
+          Připomenout den předem (každý rok)
+        </label>
+        <button className="primary">Přidat narozeniny</button>
       </form>
     </Card>
   );

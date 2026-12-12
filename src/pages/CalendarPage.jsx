@@ -1,14 +1,39 @@
-// Mobil: kalendář na 14 dní dopředu.
-// Formulář nové události (EventForm) se otevírá ve spodním panelu z tlačítka +.
+// Mobil: kalendář – přepínač Týden (seznam na 14 dní, výchozí) / Měsíc (mřížka s nálepkami).
+// Nová událost se přidává tlačítkem + (EventForm ve spodním panelu).
 import { useState } from "react";
 import * as api from "../api.js";
 import { useFamily } from "../family.jsx";
 import { useCalendar } from "../lib/useCalendar.js";
-import { toDay, dayLabel, fromDay } from "../lib/dates.js";
-import { MemberSelect, SectionTitle } from "../components/ui.jsx";
+import { toDay, dayLabel } from "../lib/dates.js";
+import { SectionTitle } from "../components/ui.jsx";
 import EventItem from "../components/EventItem.jsx";
+import MonthCalendar from "../components/MonthCalendar.jsx";
 
 export default function CalendarPage() {
+  const [view, setView] = useState("week"); // "week" | "month"
+
+  const switcher = (
+    <div className="segmented" role="tablist" aria-label="Zobrazení kalendáře">
+      <button role="tab" aria-selected={view === "week"} className={view === "week" ? "active" : ""} onClick={() => setView("week")}>Týden</button>
+      <button role="tab" aria-selected={view === "month"} className={view === "month" ? "active" : ""} onClick={() => setView("month")}>Měsíc</button>
+    </div>
+  );
+
+  if (view === "month") return <MonthCalendar switcher={switcher} />;
+
+  return (
+    <>
+      <header className="month-head">
+        <h1>Kalendář</h1>
+        {switcher}
+      </header>
+      <DayList />
+    </>
+  );
+}
+
+// Seznam událostí po dnech (14 dní dopředu)
+function DayList() {
   const { findMember } = useFamily();
   const today = toDay();
   const calendar = useCalendar(today, 14);
@@ -36,63 +61,5 @@ export default function CalendarPage() {
         </div>
       ))}
     </>
-  );
-}
-
-// Formulář nové události (ve spodním panelu)
-export function EventForm({ onSaved }) {
-  const { members } = useFamily();
-  const [title, setTitle] = useState("");
-  const [date, setDate] = useState(toDay());
-  const [startTime, setStartTime] = useState("");
-  const [endTime, setEndTime] = useState("");
-  const [member, setMember] = useState(null);
-
-  async function handleSubmit(e) {
-    e.preventDefault();
-    const allDay = startTime === "";
-
-    // Datum + čas -> přesný okamžik v místním čase
-    const start = fromDay(date);
-    let end = null;
-    if (!allDay) {
-      const [h, m] = startTime.split(":").map(Number);
-      start.setHours(h, m);
-      if (endTime) {
-        const [eh, em] = endTime.split(":").map(Number);
-        end = fromDay(date);
-        end.setHours(eh, em);
-      }
-    }
-
-    await api.addEvent({
-      title,
-      starts_at: start.toISOString(),
-      ends_at: end ? end.toISOString() : null,
-      all_day: allDay,
-      member_id: member,
-    });
-    onSaved();
-  }
-
-  return (
-    <form className="form" onSubmit={handleSubmit}>
-      <input placeholder="Co se děje?" value={title} onChange={(e) => setTitle(e.target.value)} required autoFocus />
-      <div className="form-row">
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required aria-label="Datum" />
-        <MemberSelect members={members} value={member} onChange={setMember} emptyLabel="Celá rodina" />
-      </div>
-      <div className="form-row">
-        <label>
-          Od (prázdné = celý den)
-          <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
-        </label>
-        <label>
-          Do
-          <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} disabled={!startTime} />
-        </label>
-      </div>
-      <button className="primary">Přidat do kalendáře</button>
-    </form>
   );
 }
