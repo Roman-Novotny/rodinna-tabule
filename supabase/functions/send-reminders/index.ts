@@ -13,6 +13,9 @@ webpush.setVapidDetails(
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// Výsledky odeslání do ntfy (kvůli kontrole v odpovědi funkce)
+const ntfyLog: string[] = [];
+
 Deno.serve(async (req) => {
   // Ochrana: funkci smí spustit jen náš cron
   if (req.headers.get("x-cron-secret") !== Deno.env.get("CRON_SECRET")) {
@@ -49,7 +52,7 @@ Deno.serve(async (req) => {
     await admin.from("notifications").update({ sent_at: now.toISOString() }).eq("id", note.id);
   }
 
-  return new Response(JSON.stringify({ reminders: due?.length ?? 0, notifications: notes?.length ?? 0, sent }), {
+  return new Response(JSON.stringify({ reminders: due?.length ?? 0, notifications: notes?.length ?? 0, sent, ntfy: ntfyLog.splice(0) }), {
     headers: { "Content-Type": "application/json" },
   });
 });
@@ -118,7 +121,8 @@ async function sendNtfy(
   memberIds: string[],
   message: { title: string; body: string },
 ): Promise<number> {
-  const { data: topics } = await admin.from("ntfy_topics").select("topic").in("member_id", memberIds);
+  const { data: topics, error } = await admin.from("ntfy_topics").select("topic").in("member_id", memberIds);
+  if (error) ntfyLog.push("db: " + error.message);
   let count = 0;
   for (const { topic } of topics ?? []) {
     try {
@@ -133,9 +137,16 @@ async function sendNtfy(
           click: "https://roman-novotny.github.io/rodinna-tabule/",
         }),
       });
-      if (res.ok) count++;
-      else console.error("ntfy odmítl zprávu:", res.status, await res.text());
+      if (res.ok) {
+        count++;
+        ntfyLog.push("ok");
+      } else {
+        const text = await res.text();
+        ntfyLog.push(`${res.status} ${text.slice(0, 120)}`);
+        console.error("ntfy odmítl zprávu:", res.status, text);
+      }
     } catch (e) {
+      ntfyLog.push("chyba: " + String(e).slice(0, 120));
       console.error("ntfy se nepovedl:", e);
     }
   }
