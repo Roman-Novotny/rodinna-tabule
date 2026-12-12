@@ -74,18 +74,24 @@ test("společné úkoly, vaření, nákup a vzkaz v pravém panelu", async ({ pa
   await expect(shopping).not.toContainText("Mléko");
   await expect(shopping).toContainText("6");
 
-  const note = page.getByRole("region", { name: "Vzkaz" });
-  await expect(note).toContainText("nabíječku");
-  await expect(note).toContainText("Táta · dnes 8:12");
+  const notes = page.getByRole("region", { name: "Vzkaz" });
+  await expect(notes).toHaveCount(2); // vzkazy z posledního týdne
+  await expect(notes.first()).toContainText("nabíječku");
+  await expect(notes.first()).toContainText("Táta · dnes 8:12");
+  await expect(notes.nth(1)).toContainText("Máma · včera 19:40");
 });
 
-test("spodní pruh: další dny a úkoly s termínem", async ({ page }) => {
+test("spodní pruh: události na další dny", async ({ page }) => {
   const strip = page.locator("footer");
   await expect(strip).toContainText("Zítra");
   await expect(strip).toContainText("Pondělí");
   await expect(strip).toContainText("Zubař 8:30");
-  await expect(strip).toContainText("Koupit stromeček"); // úkol s termínem v úterý
-  await expect(strip).not.toContainText("Přihláška na tábor"); // až za 20 dní
+  await expect(strip).toContainText("Vánoční besídka");
+});
+
+test("úkoly s termínem v příštím týdnu jsou ve sloupci člena", async ({ page }) => {
+  await expect(lane(page, "Táta")).toContainText(/Út\s*Koupit stromeček/);
+  await expect(page.locator(".board")).not.toContainText("Přihláška na tábor"); // až za 20 dní
 });
 
 test("vlastní ikony místo emoji", async ({ page }) => {

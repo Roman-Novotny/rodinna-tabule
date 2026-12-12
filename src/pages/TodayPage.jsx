@@ -11,7 +11,7 @@ import { describeRepeat, lateLabel, plural, shortCountdown } from "../lib/texts.
 import { Avatar, DeleteButton, MemberSelect, Ring, SectionTitle, TaskCard } from "../components/ui.jsx";
 import Icon from "../components/Icon.jsx";
 
-export default function TodayPage({ onOpenLists }) {
+export default function TodayPage({ onOpenLists, onOpenBoard }) {
   const { me, members, findMember } = useFamily();
   const now = new Date();
   const today = toDay(now);
@@ -70,6 +70,10 @@ export default function TodayPage({ onOpenLists }) {
       ))}
 
       <ShoppingLink onOpen={onOpenLists} />
+      {/* Celý přehled rodiny jako na tabletu */}
+      <SectionTitle action="Otevřít" onAction={onOpenBoard}>
+        <Icon name="domov" size={16} /> Rodinná tabule
+      </SectionTitle>
 
       {upcoming.length > 0 && (
         <>

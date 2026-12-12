@@ -55,8 +55,16 @@ test("nadcházející úkoly a odkaz na nákup", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Koupit stromeček/ })).toContainText("úterý 15. 12.");
   await expect(page.getByRole("button", { name: /Přihláška na tábor/ })).toBeVisible();
   await expect(page.getByText("Nákup · 7")).toBeVisible();
-  await page.getByRole("button", { name: "Otevřít" }).click();
+  await page.getByText("Nákup · 7").locator("..").getByRole("button", { name: "Otevřít" }).click();
   await expect(page.getByPlaceholder("Přidat položku…")).toBeVisible();
+});
+
+test("odkaz Rodinná tabule otevře celý přehled a ozubené kolo vrátí zpět", async ({ page }) => {
+  await page.getByText("Rodinná tabule").locator("..").getByRole("button", { name: "Otevřít" }).click();
+  await expect(page.getByRole("region", { name: "Ema" })).toContainText("Uklidit si pokoj");
+  await expect(page.locator(".box", { hasText: "Dnes vaříme" })).toContainText("Svíčková");
+  await page.getByRole("button", { name: "Zpět do aplikace" }).click();
+  await expect(page.getByRole("heading", { name: "Ahoj, Romane" })).toBeVisible();
 });
 
 test("Všechny: ukáže úkoly ostatních a správu úkolů", async ({ page }) => {

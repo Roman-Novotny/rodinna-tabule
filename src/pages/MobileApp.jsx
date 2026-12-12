@@ -56,7 +56,7 @@ export default function MobileApp({ onOpenBoard }) {
       </header>
 
       <main className="content" key={version}>
-        {tab === "today" && <TodayPage onOpenLists={() => setTab("lists")} />}
+        {tab === "today" && <TodayPage onOpenLists={() => setTab("lists")} onOpenBoard={onOpenBoard} />}
         {tab === "calendar" && <CalendarPage />}
         {tab === "lists" && <ListsPage />}
         {tab === "wall" && <WallPage />}

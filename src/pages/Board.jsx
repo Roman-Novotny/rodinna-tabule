@@ -30,6 +30,7 @@ export default function Board({ onExit }) {
   // Úkoly na dnes (s "done") a body za týden
   const todayTasks = taskData ? tasksForDay(taskData.tasks, taskData.done, today) : [];
   const ranking = taskData ? weeklyPoints(taskData.tasks, taskData.done, members, fromDayValue) : [];
+  const soon = taskData ? upcomingTasks(taskData.tasks, today, 7) : []; // úkoly s termínem v příštím týdnu
 
   // Odškrtnutí prstem: body dostane ten, komu úkol patří
   async function toggle(task) {
@@ -59,6 +60,7 @@ export default function Board({ onExit }) {
               today={today}
               now={now}
               tasks={todayTasks.filter((t) => t.assignee_id === member.id)}
+              soon={soon.filter((t) => t.assignee_id === member.id)}
               points={ranking.find((r) => r.member.id === member.id)?.points || 0}
               isLeader={isLeader(ranking, member.id)}
               calendarDays={calendar.days}
@@ -69,13 +71,18 @@ export default function Board({ onExit }) {
 
         <aside className="side">
           <MealBox today={today} />
-          <SharedTasks tasks={todayTasks.filter((t) => t.assignee_id === null)} onToggle={toggle} />
+          <SharedTasks
+            tasks={todayTasks.filter((t) => t.assignee_id === null)}
+            soon={soon.filter((t) => t.assignee_id === null)}
+            today={today}
+            onToggle={toggle}
+          />
           <ShoppingBox />
           <NoteBox today={today} />
         </aside>
       </div>
 
-      <DaysStrip days={calendar.days.slice(1, 5)} tasks={taskData?.tasks || []} today={today} />
+      <DaysStrip days={calendar.days.slice(1, 5)} today={today} />
     </div>
   );
 }
@@ -149,10 +156,17 @@ function Timeline({ now, events }) {
     const width = track.clientWidth;
     let minLeft = 0;
     for (const pill of track.querySelectorAll(".track-event")) {
-      const left = Math.min(Math.max((Number(pill.dataset.pos) / 100) * width, minLeft), width - 60);
+      pill.style.display = "";
+      pill.style.maxWidth = "";
+      const left = Math.max((Number(pill.dataset.pos) / 100) * width, minLeft);
+      // Na úzké ose se už nevejde -> schovat (odpočet nahoře zůstává)
+      if (left > width - 50) {
+        pill.style.display = "none";
+        continue;
+      }
       pill.style.left = left + "px";
       pill.style.maxWidth = width - left + "px";
-      minLeft = left + pill.offsetWidth + 6;
+      minLeft = left + Math.min(pill.offsetWidth, width - left) + 6;
     }
   });
 
@@ -248,7 +262,7 @@ function shortWeekday(day) {
 // ---------------------------------------------------------------------
 // Sloupec člena
 // ---------------------------------------------------------------------
-function Lane({ member, today, now, tasks, points, isLeader, calendarDays, onToggle }) {
+function Lane({ member, today, now, tasks, soon, points, isLeader, calendarDays, onToggle }) {
   const doneCount = tasks.filter((t) => t.done).length;
   const allDone = tasks.length > 0 && doneCount === tasks.length;
   const nextEvent = findNextEvent(calendarDays, member.id, now);
@@ -277,11 +291,29 @@ function Lane({ member, today, now, tasks, points, isLeader, calendarDays, onTog
         </div>
       )}
 
+      <SoonTasks tasks={soon} today={today} />
+
       <div className="lane-foot">
         <span>Tento týden {isLeader && <Icon name="medaile" size={18} className="leader" />}</span>
         <strong><Icon name="hvezda" size={17} className="star" /> {points}</strong>
       </div>
     </section>
+  );
+}
+
+// Úkoly s termínem v příštích dnech (jen pro přehled, odškrtávají se v mobilu)
+function SoonTasks({ tasks, today }) {
+  if (tasks.length === 0) return null;
+  return (
+    <div className="soon">
+      {tasks.map((task) => (
+        <div key={task.id} className="soon-task">
+          <Icon name="dnes" size={14} />
+          <b>{task.due_date === addDays(today, 1) ? "Zítra" : shortWeekday(task.due_date)}</b>
+          <span className="grow">{task.title}</span>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -330,8 +362,8 @@ function MealBox({ today }) {
 }
 
 // Úkoly pro kohokoliv
-function SharedTasks({ tasks, onToggle }) {
-  if (tasks.length === 0) return null;
+function SharedTasks({ tasks, soon, today, onToggle }) {
+  if (tasks.length === 0 && soon.length === 0) return null;
   return (
     <section className="box">
       <h3 className="box-title"><span><Icon name="rodina" size={16} /> Společné</span></h3>
@@ -340,6 +372,7 @@ function SharedTasks({ tasks, onToggle }) {
           <TaskCard key={task.id} task={task} color={FAMILY_COLOR} onToggle={onToggle} />
         ))}
       </div>
+      <SoonTasks tasks={soon} today={today} />
     </section>
   );
 }
@@ -374,16 +407,19 @@ function ShoppingBox() {
   );
 }
 
-// Nejnovější vzkaz z posledního týdne jako žlutý papírek
+// Nejnovější vzkazy z posledního týdne (nejvýš 3) jako žluté papírky
 function NoteBox({ today }) {
+  const [messages] = useLive(() => api.getMessages(3), ["messages"]);
+  if (!messages) return null;
+
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const recent = messages.filter((m) => new Date(m.created_at).getTime() > weekAgo);
+  return recent.map((message) => <Note key={message.id} message={message} today={today} />);
+}
+
+function Note({ message, today }) {
   const { findMember } = useFamily();
-  const [messages] = useLive(() => api.getMessages(1), ["messages"]);
-  const message = messages?.[0];
-  if (!message) return null;
-
   const created = new Date(message.created_at);
-  if (Date.now() - created.getTime() > 7 * 24 * 60 * 60 * 1000) return null;
-
   const author = findMember(message.author_id);
   const day = toDay(created);
   const when = day === today ? "dnes" : day === addDays(today, -1) ? "včera" : created.toLocaleDateString("cs-CZ", { weekday: "long" });
@@ -401,31 +437,23 @@ function NoteBox({ today }) {
 }
 
 // ---------------------------------------------------------------------
-// Spodní pruh: další 4 dny (události + úkoly s termínem)
+// Spodní pruh: události na další 4 dny
 // ---------------------------------------------------------------------
-function DaysStrip({ days, tasks, today }) {
+function DaysStrip({ days, today }) {
   const { findMember } = useFamily();
-  const upcoming = upcomingTasks(tasks, today, 4);
 
   return (
     <footer className="strip">
       {days.map(({ day, events }) => {
         const label = day === addDays(today, 1) ? "Zítra" : capitalize(fromDay(day).toLocaleDateString("cs-CZ", { weekday: "long" }));
-        const dayTasks = upcoming.filter((t) => t.due_date === day);
         return (
           <div key={day} className="strip-day">
             <b>{label}</b>
-            {events.length === 0 && dayTasks.length === 0 && <span className="strip-item">volno</span>}
+            {events.length === 0 && <span className="strip-item">volno</span>}
             {events.map((event, i) => (
               <span key={event.id || i} className="strip-item">
                 {event.title}{!event.allDay && " " + formatTime(event.start).replace(/^0/, "")}
                 <i className="dot" style={{ background: eventColor(event, findMember) }} />
-              </span>
-            ))}
-            {dayTasks.map((task) => (
-              <span key={task.id} className="strip-item">
-                <Icon name="dnes" size={14} /> {task.title}
-                <i className="dot" style={{ background: findMember(task.assignee_id)?.color || FAMILY_COLOR }} />
               </span>
             ))}
           </div>
