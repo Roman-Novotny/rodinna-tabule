@@ -1,9 +1,10 @@
-// Mobil: připomínky, které přijdou jako notifikace do telefonu
+// Mobil: připomínky, které přijdou jako notifikace do telefonu.
+// Nová připomínka (ReminderForm) se zadává ve spodním panelu z tlačítka +.
 import { useState } from "react";
 import * as api from "../api.js";
 import { useFamily } from "../family.jsx";
 import { useLive } from "../lib/useLive.js";
-import { Avatar, Card, Empty, MemberSelect } from "../components/ui.jsx";
+import { Avatar, Card, DeleteButton, Empty, MemberSelect } from "../components/ui.jsx";
 import PushToggle from "../components/PushToggle.jsx";
 
 const REPEAT_LABELS = { none: "", daily: " · každý den", weekly: " · každý týden" };
@@ -14,10 +15,6 @@ export default function RemindersPage() {
 
   return (
     <>
-      <Card title="Nová připomínka">
-        <ReminderForm onSaved={reload} />
-      </Card>
-
       <Card title="Naplánované">
         {reminders && reminders.length === 0 && <Empty>Žádné připomínky</Empty>}
         {reminders?.map((r) => (
@@ -30,7 +27,7 @@ export default function RemindersPage() {
                 {REPEAT_LABELS[r.repeat]}
               </small>
             </div>
-            <button className="delete" onClick={() => api.deleteReminder(r.id).then(reload)}>✕</button>
+            <DeleteButton label={`Smazat ${r.text}`} onClick={() => api.deleteReminder(r.id).then(reload)} />
           </div>
         ))}
       </Card>
@@ -50,7 +47,7 @@ function inOneHour() {
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 }
 
-function ReminderForm({ onSaved }) {
+export function ReminderForm({ onSaved }) {
   const { me, members } = useFamily();
   const [text, setText] = useState("");
   const [when, setWhen] = useState(inOneHour());
@@ -65,13 +62,12 @@ function ReminderForm({ onSaved }) {
       member_id: member,
       repeat,
     });
-    setText("");
     onSaved();
   }
 
   return (
     <form className="form" onSubmit={handleSubmit}>
-      <input placeholder="Na co připomenout?" value={text} onChange={(e) => setText(e.target.value)} required />
+      <input placeholder="Na co připomenout?" value={text} onChange={(e) => setText(e.target.value)} required autoFocus />
       <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} required />
       <div className="form-row">
         <MemberSelect members={members} value={member} onChange={setMember} emptyLabel="Všem" />

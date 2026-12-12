@@ -1,23 +1,36 @@
-# 🏠 Rodinná tabule
+# Rodinná tabule
 
-Rodinná aplikace: **tablet na zdi** ukazuje dnešní úkoly, program, nákup, jídlo a vzkazy.
+Rodinná aplikace: **tablet na zdi** ukazuje dnešní úkoly každého člena, program dne, nákup, jídlo a vzkazy.
 Každý člen rodiny má **vlastní účet v mobilu**, odkud vše přidává. Změny se na tabletu objeví hned.
+
+## Náhled
+
+Design „Útulná domácí nástěnka“: teplé papírové barvy, písma Lora a DM Sans, vlastní ikony.
+
+| Tabule (den) | Tabule (noc 22–6 h) |
+|---|---|
+| ![Tabule](docs/nahled-tabule.png) | ![Tabule v noci](docs/nahled-tabule-noc.png) |
+
+<img src="docs/nahled-mobil.png" alt="Mobil" width="300">
 
 ## Co umí
 
 | Funkce | Mobil | Tabule |
 |---|---|---|
-| Přehled dne (dashboard jako na tabuli) | ✓ (výchozí záložka) | ✓ |
-| Úkoly (jednorázové, denní, vybrané dny v týdnu) | přidat, odškrtnout, smazat | odškrtnout prstem |
-| Nadcházející úkoly s budoucím termínem | všechny, jdou odškrtnout dřív | příštích 7 dní („Brzy“) |
-| Body za úkoly + týdenní žebříček 🏆 | ✓ | ✓ |
-| Kalendář: Google Kalendáře všech + vlastní události | 14 dní | 5 dní |
+| Úkoly (jednorázové, denní, vybrané dny v týdnu) | přidat, odškrtnout, smazat | sloupec pro každého člena, odškrtnout prstem |
+| Postup dne (kroužek hotové/všechny) | karta postupu | v hlavičce každého sloupce |
+| Nadcházející úkoly s budoucím termínem | všechny, jdou odškrtnout dřív | ve spodním pruhu (4 dny) |
+| Úkoly „pro kohokoliv“ | ✓ | karta Společné |
+| Body za úkoly + týdenní žebříček | ✓ (kdo vede) | body ve sloupci, medaile pro vedoucího |
+| Kalendář: Google Kalendáře všech + vlastní události | 14 dní, nejbližší událost s odpočtem | časová osa dne, nejbližší událost člena, další 4 dny |
 | Seznamy (Nákup, Domácnost, vlastní…) | ✓ | nákup, ťuknutím odškrtnout |
-| Vzkazy pro rodinu | ✓ | posledních 7 dní |
+| Vzkazy pro rodinu | ✓ (papírky) | nejnovější jako papírek |
 | Jídelníček na týden | ✓ | dnes + zítra |
 | Připomínky s push notifikací (i opakované) | ✓ | – |
-| Hodiny, datum, počasí | – | ✓ |
-| Noční ztlumení (22:00–6:00) | – | ✓ |
+| Hodiny, datum, počasí | – | ✓ (barva karty podle počasí) |
+| Noční režim (22:00–6:00) | – | tmavé barvy |
+
+V mobilu se všechno přidává tlačítkem **+** (úkol, událost, položka nákupu, vzkaz, připomínka) ve spodním panelu.
 
 ## Technologie
 
@@ -122,16 +135,19 @@ supabase/
 public/
   sw.js                       service worker (push notifikace)
   manifest.webmanifest        instalace na plochu
+  icons/sprite.svg            vlastní ikony (komponenta Icon)
 tests/
   db.test.js                  testy databáze a zabezpečení (PGlite)
   e2e/                        testy v prohlížeči s falešnými daty
+docs/                         náhledy do README
 .github/workflows/            testy a automatické nasazení
 src/
   App.jsx                     rozcestník: přihlášení / založení rodiny / tabule / mobil
   api.js                      všechny dotazy do databáze
   family.jsx                  sdílené info o rodině (já, členové)
-  lib/                        logika bez UI: datumy, úkoly, události, počasí, push, hooky
-  components/                 malé komponenty (avatar, karta, událost…)
+  lib/                        logika bez UI: datumy, úkoly, události, počasí, české texty, push, hooky
+  components/                 malé komponenty (avatar, kroužek, karta úkolu, spodní panel, ikony…)
+  styles.css                  vzhled (barvy, písma, noční režim)
   pages/                      obrazovky (Board = tabule, ostatní = mobil)
 ```
 

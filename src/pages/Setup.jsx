@@ -8,7 +8,7 @@ import { COLORS } from "../family.jsx";
 export default function Setup({ onDone }) {
   const [mode, setMode] = useState("join"); // "join" | "create"
   const [name, setName] = useState("");
-  const [color, setColor] = useState(COLORS[5]);
+  const [color, setColor] = useState(COLORS[0]);
   const [familyName, setFamilyName] = useState("");
   const [code, setCode] = useState("");
   const [isBoard, setIsBoard] = useState(false);
@@ -31,7 +31,7 @@ export default function Setup({ onDone }) {
   return (
     <div className="center-page">
       <form className="card auth" onSubmit={handleSubmit}>
-        <h1>Vítej! 👋</h1>
+        <h1>Vítej!</h1>
 
         <div className="tabs">
           <button type="button" className={mode === "join" ? "active" : ""} onClick={() => setMode("join")}>

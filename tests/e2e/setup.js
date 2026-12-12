@@ -6,10 +6,10 @@ export async function preparePage(page) {
       json: {
         current: { temperature_2m: 1.6, weather_code: 3 },
         daily: {
-          time: ["a", "b", "c"],
-          temperature_2m_max: [3.8, 2.6, 0.9],
-          temperature_2m_min: [-1.2, -3.4, -4.1],
-          weather_code: [3, 71, 0],
+          time: ["2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15"],
+          temperature_2m_max: [3.8, 3.2, 1.1, 4.2],
+          temperature_2m_min: [-1.2, -3.4, -4.1, -0.5],
+          weather_code: [3, 71, 0, 2],
         },
       },
     })

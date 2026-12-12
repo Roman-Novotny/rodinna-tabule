@@ -1,4 +1,4 @@
-// Tabule na tabletu
+// Tabule na tabletu (sobota 12. 12. 2026 13:24, falešná data)
 import { test, expect } from "@playwright/test";
 import { preparePage } from "./setup.js";
 
@@ -11,51 +11,100 @@ test.afterEach(async ({ page }) => {
   expect(page.errors).toEqual([]);
 });
 
-test("ukazuje hodiny, datum a počasí", async ({ page }) => {
-  await expect(page.locator(".clock")).toHaveText("13:24");
-  await expect(page.locator(".board-date")).toContainText("12. prosince");
-  await expect(page.locator(".weather-temp")).toHaveText("2°");
+// Sloupec člena podle jména
+const lane = (page, name) => page.getByRole("region", { name, exact: true });
+
+test("hlavička: datum, hodiny, pozdrav a počasí", async ({ page }) => {
+  await expect(page.getByText("sobota · 12. prosince")).toBeVisible();
+  await expect(page.getByText("13:24", { exact: true })).toBeVisible();
+  await expect(page.getByText("Dobré odpoledne, Novákovi")).toBeVisible();
+  await expect(page.getByText("2°", { exact: true })).toBeVisible();
+  await expect(page.getByText("Zataženo")).toBeVisible();
 });
 
-test("ukazuje dnešní úkoly podle členů", async ({ page }) => {
-  const tasks = page.locator(".board-box", { hasText: "Dnešní úkoly" });
-  await expect(tasks.locator(".counter")).toHaveText("2/7");
-  await expect(tasks).toContainText("Vysát obývák");
-  await expect(tasks).toContainText("Uklidit si pokoj"); // nesplněný po termínu se přenáší
+test("časová osa: dnešní události a odpočet", async ({ page }) => {
+  const program = page.locator("section", { hasText: "Dnešní program" });
+  await expect(program).toContainText("za 1 h 36 min hokej");
+  await expect(program).toContainText("15:00 Hokej");
+  await expect(program).toContainText("17:00 Vánoční trhy");
+  await expect(program.getByText("teď")).toBeVisible();
 });
 
-test("odškrtnutí úkolu prstem zvýší počet hotových", async ({ page }) => {
-  const tasks = page.locator(".board-box", { hasText: "Dnešní úkoly" });
-  await tasks.getByRole("button", { name: /Zalít kytky/ }).click();
-  await expect(tasks.locator(".counter")).toHaveText("3/7");
-  await expect(tasks.getByRole("button", { name: /Zalít kytky/ })).toHaveClass(/done/);
+test("sloupec pro každého člena s úkoly a kroužkem postupu", async ({ page }) => {
+  for (const name of ["Roman", "Máma", "Táta", "Ema"]) await expect(lane(page, name)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Tabule" })).toHaveCount(0); // tablet nemá sloupec
+
+  await expect(lane(page, "Roman")).toContainText("Vysát obývák");
+  await expect(lane(page, "Roman").getByRole("img", { name: "Hotovo 0 z 2" })).toBeVisible();
+  await expect(lane(page, "Ema").getByRole("img", { name: "Hotovo 1 z 2" })).toHaveText("1/2");
+  await expect(lane(page, "Táta").getByRole("img", { name: "Hotovo 1 z 1" })).toHaveText("✓");
+  await expect(lane(page, "Táta")).toContainText("Hotovo na dnes");
 });
 
-test("box Brzy ukazuje úkoly na příští týden", async ({ page }) => {
-  const soon = page.locator(".board-box", { hasText: "Brzy" });
-  await expect(soon).toContainText("Koupit stromeček");
-  await expect(soon).toContainText("úterý 15. 12.");
-  await expect(soon).not.toContainText("Přihláška na tábor"); // až za 20 dní
-  await expect(page.locator(".board-box", { hasText: "Dnešní úkoly" })).not.toContainText("Koupit stromeček");
+test("odškrtnutí úkolu posune kroužek postupu", async ({ page }) => {
+  const roman = lane(page, "Roman");
+  await roman.getByRole("button", { name: /Vysát obývák/ }).click();
+  await expect(roman.getByRole("img", { name: "Hotovo 1 z 2" })).toHaveText("1/2");
+  await roman.getByRole("button", { name: /Vynést tříděný odpad/ }).click();
+  await expect(roman.getByRole("img", { name: "Hotovo 2 z 2" })).toHaveText("✓");
+  await expect(roman).toContainText("Hotovo na dnes");
 });
 
-test("program obsahuje Google i vlastní události", async ({ page }) => {
-  const program = page.locator(".board-box", { hasText: "Program" });
-  await expect(program).toContainText("Hokej – zápas");
-  await expect(program).toContainText("Vánoční trhy na náměstí");
-  await expect(program).toContainText("celý den");
+test("nesplněný úkol po termínu ukazuje „od včera“", async ({ page }) => {
+  await expect(lane(page, "Ema").getByRole("button", { name: /Uklidit si pokoj/ })).toContainText("od včera");
 });
 
-test("ťuknutí na položku nákupu ji odškrtne", async ({ page }) => {
-  const shopping = page.locator(".board-box", { hasText: "Nákup" });
-  await expect(shopping.locator(".counter")).toHaveText("7");
+test("nejbližší událost člena a body za týden", async ({ page }) => {
+  await expect(lane(page, "Roman")).toContainText("15:00 Hokej – zápas");
+  await expect(lane(page, "Máma")).toContainText("Zítra 14:00 Návštěva u babičky");
+  await expect(lane(page, "Ema")).toContainText("Po 8:30 Zubař");
+  await expect(lane(page, "Ema")).toContainText("6");
+  await expect(lane(page, "Roman")).toContainText("Tento týden");
+});
+
+test("společné úkoly, vaření, nákup a vzkaz v pravém panelu", async ({ page }) => {
+  const shared = page.locator(".box", { hasText: "Společné" });
+  await expect(shared).toContainText("Zalít kytky");
+
+  await expect(page.locator(".box", { hasText: "Dnes vaříme" })).toContainText("Svíčková s knedlíkem");
+
+  const shopping = page.locator(".box", { hasText: "Nákup" });
+  await expect(shopping).toContainText("7");
   await shopping.getByRole("button", { name: "Mléko" }).click();
-  await expect(shopping.locator(".counter")).toHaveText("6");
   await expect(shopping).not.toContainText("Mléko");
+  await expect(shopping).toContainText("6");
+
+  const note = page.getByRole("region", { name: "Vzkaz" });
+  await expect(note).toContainText("nabíječku");
+  await expect(note).toContainText("Táta · dnes 8:12");
 });
 
-test("vaří se, vzkazy a žebříček", async ({ page }) => {
-  await expect(page.locator(".meal-today")).toHaveText("Svíčková s knedlíkem");
-  await expect(page.locator(".board-box", { hasText: "Vzkazy" })).toContainText("nabíječku");
-  await expect(page.locator(".ranking .rank").first()).toContainText("Ema");
+test("spodní pruh: další dny a úkoly s termínem", async ({ page }) => {
+  const strip = page.locator("footer");
+  await expect(strip).toContainText("Zítra");
+  await expect(strip).toContainText("Pondělí");
+  await expect(strip).toContainText("Zubař 8:30");
+  await expect(strip).toContainText("Koupit stromeček"); // úkol s termínem v úterý
+  await expect(strip).not.toContainText("Přihláška na tábor"); // až za 20 dní
+});
+
+test("vlastní ikony místo emoji", async ({ page }) => {
+  await expect(page.locator("svg use[href*='sprite.svg#i-']").first()).toBeAttached();
+  const text = await page.locator(".board").innerText();
+  const userText = text.replace("Kdo si vzal nabíječku z obýváku? 😅", ""); // vzkaz je text od uživatele
+  expect(userText).not.toMatch(/\p{Extended_Pictographic}/u);
+});
+
+test.describe("noční režim", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-12-12T23:10:00+01:00"));
+    await page.reload();
+  });
+
+  test("po 22. hodině přepne na tmavé barvy", async ({ page }) => {
+    await expect(page.getByText("23:10", { exact: true })).toBeVisible();
+    await expect(page.getByText("Dobrý večer, Novákovi")).toBeVisible();
+    await expect(page.locator(".board")).toHaveClass(/night/);
+    await expect(page.locator(".board")).toHaveCSS("background-color", "rgb(28, 25, 22)", { timeout: 5000 });
+  });
 });

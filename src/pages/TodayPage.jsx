@@ -1,15 +1,20 @@
-// Mobil: dnešní úkoly + přidávání a správa úkolů
+// Mobil: Dnes – můj postup, nejbližší událost, moje úkoly, nadcházející úkoly, nákup.
+// Formulář nového úkolu (TaskForm) se otevírá ve spodním panelu z tlačítka +.
 import { useState } from "react";
 import * as api from "../api.js";
 import { useFamily } from "../family.jsx";
 import { useLive } from "../lib/useLive.js";
-import { toDay, weekStart, formatLongDate, fromDay, dayLabel, WEEKDAYS_SHORT } from "../lib/dates.js";
-import { tasksForDay, upcomingTasks, groupByDueDate } from "../lib/tasks.js";
-import { Avatar, Card, Empty, MemberSelect } from "../components/ui.jsx";
+import { useCalendar } from "../lib/useCalendar.js";
+import { toDay, fromDay, weekStart, dayLabel, formatTime, WEEKDAYS_SHORT } from "../lib/dates.js";
+import { tasksForDay, upcomingTasks, weeklyPoints } from "../lib/tasks.js";
+import { describeRepeat, lateLabel, plural, shortCountdown } from "../lib/texts.js";
+import { Avatar, DeleteButton, MemberSelect, Ring, SectionTitle, TaskCard } from "../components/ui.jsx";
+import Icon from "../components/Icon.jsx";
 
-export default function TodayPage() {
-  const { me, findMember } = useFamily();
-  const today = toDay();
+export default function TodayPage({ onOpenLists }) {
+  const { me, members, findMember } = useFamily();
+  const now = new Date();
+  const today = toDay(now);
   const fromDayValue = weekStart(today);
 
   const [data, reload] = useLive(
@@ -22,9 +27,12 @@ export default function TodayPage() {
   if (!data) return <p className="loading">Načítám…</p>;
 
   const todayTasks = tasksForDay(data.tasks, data.done, today);
-  const mine = todayTasks.filter((t) => t.assignee_id === me.id || t.assignee_id === null);
+  const mine = todayTasks
+    .filter((t) => t.assignee_id === me.id || t.assignee_id === null)
+    .sort((a, b) => a.done - b.done); // splněné dolů
   const others = todayTasks.filter((t) => t.assignee_id !== me.id && t.assignee_id !== null);
-  const upcoming = groupByDueDate(upcomingTasks(data.tasks, today));
+  const upcoming = upcomingTasks(data.tasks, today);
+  const ranking = weeklyPoints(data.tasks, data.done, members, fromDayValue);
 
   // Body dostane ten, komu úkol patří (u "kdokoliv" ten, kdo ho odškrtl)
   async function toggle(task) {
@@ -32,82 +40,184 @@ export default function TodayPage() {
     reload();
   }
 
+  // Popisek pod názvem úkolu
+  function noteFor(task) {
+    const late = lateLabel(task, today);
+    if (late) return late;
+    if (task.assignee_id === null) return "kdokoliv";
+    return describeRepeat(task);
+  }
+
   return (
     <>
-      <p className="date-line">{formatLongDate(new Date())}</p>
+      <Progress tasks={mine} ranking={ranking} />
+      <NextEvent now={now} today={today} />
 
-      <Card title="Moje úkoly">
-        {mine.length === 0 && <Empty>Dnes nic. Užij si den! 🎉</Empty>}
-        {mine.map((task) => (
-          <TaskRow key={task.id} task={task} member={findMember(task.assignee_id)} onToggle={toggle} />
-        ))}
-      </Card>
+      <SectionTitle action={showAll ? "Méně" : "Všechny"} onAction={() => setShowAll(!showAll)}>
+        Moje úkoly
+      </SectionTitle>
+      {mine.length === 0 && <p className="empty-card">Dnes nic. Užij si den!</p>}
+      {mine.map((task) => (
+        <TaskCard
+          key={task.id}
+          task={task}
+          color={me.color}
+          note={noteFor(task)}
+          late={!!lateLabel(task, today)}
+          onToggle={toggle}
+          side={task.assignee_id === null && <Avatar member={null} size={24} />}
+        />
+      ))}
 
-      {others.length > 0 && (
-        <Card title="Ostatní">
-          {others.map((task) => (
-            <TaskRow key={task.id} task={task} member={findMember(task.assignee_id)} onToggle={toggle} />
-          ))}
-        </Card>
-      )}
+      <ShoppingLink onOpen={onOpenLists} />
 
       {upcoming.length > 0 && (
-        <Card title="Nadcházející">
-          {upcoming.map((group) => (
-            <div key={group.day}>
-              <div className="card-head small"><h3>{dayLabel(group.day, today)}</h3></div>
-              {/* Odškrtnutí = hotovo dřív (body se připíšou dnes) */}
-              {group.tasks.map((task) => (
-                <TaskRow key={task.id} task={task} member={findMember(task.assignee_id)} onToggle={toggle} />
-              ))}
-            </div>
-          ))}
-        </Card>
+        <>
+          <SectionTitle>Nadcházející</SectionTitle>
+          {/* Odškrtnutí = hotovo dřív (body se připíšou dnes) */}
+          {upcoming.map((task) => {
+            const member = findMember(task.assignee_id);
+            return (
+              <TaskCard
+                key={task.id}
+                task={task}
+                color={member?.color || me.color}
+                note={dayLabel(task.due_date, today)}
+                onToggle={toggle}
+                side={<Avatar member={member} size={24} />}
+              />
+            );
+          })}
+        </>
       )}
 
-      <Card title="Nový úkol">
-        <TaskForm onSaved={reload} />
-      </Card>
+      {showAll && (
+        <>
+          {others.length > 0 && <SectionTitle>Ostatní dnes</SectionTitle>}
+          {others.map((task) => {
+            const member = findMember(task.assignee_id);
+            return (
+              <TaskCard
+                key={task.id}
+                task={task}
+                color={member?.color}
+                note={noteFor(task)}
+                late={!!lateLabel(task, today)}
+                onToggle={toggle}
+                side={<Avatar member={member} size={24} />}
+              />
+            );
+          })}
 
-      <Card
-        title="Všechny úkoly"
-        action={<button className="link" onClick={() => setShowAll(!showAll)}>{showAll ? "Skrýt" : "Zobrazit"}</button>}
-      >
-        {showAll &&
-          data.tasks.map((task) => (
-            <div key={task.id} className="row">
-              <Avatar member={findMember(task.assignee_id)} size={24} />
-              <div className="grow">
-                {task.title}
-                <small>{describeRepeat(task)}{task.points > 0 && ` · ${task.points} b.`}</small>
+          <SectionTitle>Všechny úkoly</SectionTitle>
+          <section className="card">
+            {data.tasks.map((task) => (
+              <div key={task.id} className="row">
+                <Avatar member={findMember(task.assignee_id)} size={26} />
+                <div className="grow">
+                  {task.title}
+                  <small>{repeatSummary(task)}{task.points > 0 && ` · ${task.points} b.`}</small>
+                </div>
+                <DeleteButton label={`Smazat úkol ${task.title}`} onClick={() => api.deleteTask(task.id).then(reload)} />
               </div>
-              <button className="delete" onClick={() => api.deleteTask(task.id).then(reload)}>✕</button>
-            </div>
-          ))}
-      </Card>
+            ))}
+          </section>
+        </>
+      )}
+
     </>
   );
 }
 
-export function TaskRow({ task, member, onToggle, big = false }) {
+// Karta postupu v mé barvě: kroužek, kolik zbývá, body a kdo vede
+function Progress({ tasks, ranking }) {
+  const { me } = useFamily();
+  const done = tasks.filter((t) => t.done).length;
+  const left = tasks.length - done;
+
+  const myPoints = ranking.find((r) => r.member.id === me.id)?.points || 0;
+  const leader = ranking[0];
+  let leaderText = "";
+  if (leader && leader.points > 0) {
+    leaderText = leader.member.id === me.id || leader.points === myPoints ? " · vedeš!" : ` · ${leader.member.name} vede s ${leader.points}`;
+  }
+
   return (
-    <button className={"task" + (task.done ? " done" : "") + (big ? " big" : "")} onClick={() => onToggle(task)}>
-      <span className="checkbox">{task.done ? "✓" : ""}</span>
-      <span className="grow">{task.title}</span>
-      {task.points > 0 && <span className="points">+{task.points}</span>}
-      <Avatar member={member} size={big ? 34 : 26} />
-    </button>
+    <section className="hero" style={{ background: me.color }}>
+      <Ring done={done} total={tasks.length} size={70} stroke={7} color="#fff" track="rgba(255,255,255,.25)" className="hero-ring" />
+      <div>
+        <h2>{left > 0 ? `Ještě ${left} ${plural(left, "úkol", "úkoly", "úkolů")}` : tasks.length > 0 ? "Hotovo!" : "Dnes volno"}</h2>
+        <p>
+          Tento týden máš <Icon name="hvezda" size={15} /> {myPoints} {plural(myPoints, "bod", "body", "bodů")}
+          {leaderText}
+        </p>
+      </div>
+    </section>
   );
 }
 
-function describeRepeat(task) {
-  if (task.repeat === "daily") return "Každý den";
-  if (task.repeat === "weekly") return task.week_days.map((d) => WEEKDAYS_SHORT[d - 1]).join(", ");
-  if (task.due_date) return "Do " + fromDay(task.due_date).toLocaleDateString("cs-CZ");
-  return "Jednorázově";
+// Nejbližší událost (moje nebo celé rodiny) s odpočtem a další událostí dne
+function NextEvent({ now, today }) {
+  const { me } = useFamily();
+  const calendar = useCalendar(today, 7);
+  const mineOrFamily = (e) => e.memberId === me.id || !e.memberId;
+
+  let found = null;
+  for (const { day, events } of calendar.days) {
+    const list = events.filter(mineOrFamily).filter((e) => day !== today || (!e.allDay && new Date(e.end || e.start) > now));
+    if (list.length > 0) {
+      found = { day, event: list[0], then: list.slice(1).find((e) => !e.allDay) };
+      break;
+    }
+  }
+  if (!found) return null;
+
+  const { day, event, then } = found;
+  const start = new Date(event.start);
+  const time = event.allDay ? "celý den" : formatTime(event.start);
+  const sub = day === today ? (start > now ? shortCountdown(now, start) : "teď") : dayLabel(day, today);
+
+  return (
+    <section className="next-event">
+      <div className="next-time" style={{ "--c": me.color }}>
+        {time}
+        <small>{sub}</small>
+      </div>
+      <div className="grow">
+        <b>{event.title}</b>
+        {then && (
+          <p>Pak {formatTime(then.start)} {then.title}{!then.memberId && " s celou rodinou"}</p>
+        )}
+      </div>
+    </section>
+  );
 }
 
-function TaskForm({ onSaved }) {
+// "Nákup · 7  Otevřít ›"
+function ShoppingLink({ onOpen }) {
+  const [data] = useLive(
+    async () => ({ lists: await api.getLists(), items: await api.getListItems() }),
+    ["lists", "list_items"]
+  );
+  if (!data || data.lists.length === 0) return null;
+  const list = data.lists[0];
+  const count = data.items.filter((i) => i.list_id === list.id && !i.done).length;
+
+  return (
+    <SectionTitle action="Otevřít" onAction={onOpen}>
+      <Icon name="nakup" size={16} /> {list.name} · {count}
+    </SectionTitle>
+  );
+}
+
+function repeatSummary(task) {
+  if (task.repeat !== "none") return describeRepeat(task);
+  if (task.due_date) return "do " + fromDay(task.due_date).toLocaleDateString("cs-CZ");
+  return "jednorázově";
+}
+
+// Formulář nového úkolu (ve spodním panelu)
+export function TaskForm({ onSaved }) {
   const { members } = useFamily();
   const [title, setTitle] = useState("");
   const [assignee, setAssignee] = useState(null);
@@ -132,17 +242,16 @@ function TaskForm({ onSaved }) {
       due_date: repeat === "none" ? dueDate || null : null,
       points: Number(points),
     });
-    setTitle("");
     onSaved();
   }
 
   return (
     <form className="form" onSubmit={handleSubmit}>
-      <input placeholder="Co je potřeba udělat?" value={title} onChange={(e) => setTitle(e.target.value)} required />
+      <input placeholder="Co je potřeba udělat?" value={title} onChange={(e) => setTitle(e.target.value)} required autoFocus />
 
       <div className="form-row">
         <MemberSelect members={members} value={assignee} onChange={setAssignee} emptyLabel="Kdokoliv" />
-        <select value={repeat} onChange={(e) => setRepeat(e.target.value)}>
+        <select value={repeat} onChange={(e) => setRepeat(e.target.value)} aria-label="Opakování">
           <option value="none">Jednou</option>
           <option value="daily">Každý den</option>
           <option value="weekly">Vybrané dny</option>

@@ -4,6 +4,44 @@ import assert from "node:assert/strict";
 import { addDays, isoWeekday, weekStart } from "./dates.js";
 import { tasksForDay, weeklyPoints, upcomingTasks, groupByDueDate } from "./tasks.js";
 import { groupByDay, fromDbEvent } from "./events.js";
+import { vocative, plural, greeting, describeRepeat, lateLabel, countdown, shortCountdown } from "./texts.js";
+import { describeWeather } from "./weather.js";
+
+test("oslovení (5. pád)", () => {
+  const cases = { Roman: "Romane", Ema: "Emo", Táta: "Táto", Máma: "Mámo", Petr: "Petře", Pavel: "Pavle",
+    Marek: "Marku", Tomáš: "Tomáši", Ondřej: "Ondřeji", Patrik: "Patriku", Jiří: "Jiří", Lucie: "Lucie" };
+  for (const [name, expected] of Object.entries(cases)) assert.equal(vocative(name), expected, name);
+});
+
+test("množné číslo, pozdrav a odpočty", () => {
+  assert.deepEqual([1, 2, 4, 5, 0].map((n) => plural(n, "úkol", "úkoly", "úkolů")), ["úkol", "úkoly", "úkoly", "úkolů", "úkolů"]);
+  assert.deepEqual([7, 13, 20].map(greeting), ["Dobré ráno", "Dobré odpoledne", "Dobrý večer"]);
+  const now = new Date(2026, 11, 12, 13, 24);
+  assert.equal(countdown(now, new Date(2026, 11, 12, 15, 0)), "za 1 h 36 min");
+  assert.equal(countdown(now, new Date(2026, 11, 12, 13, 49)), "za 25 min");
+  assert.equal(countdown(now, new Date(2026, 11, 12, 15, 24)), "za 2 h");
+  assert.equal(shortCountdown(now, new Date(2026, 11, 12, 15, 0)), "za 1:36");
+  assert.equal(shortCountdown(now, new Date(2026, 11, 12, 13, 30)), "za 6 min");
+});
+
+test("popisky úkolů", () => {
+  assert.equal(describeRepeat({ repeat: "weekly", week_days: [6] }), "každou sobotu");
+  assert.equal(describeRepeat({ repeat: "weekly", week_days: [3, 6] }), "st a so");
+  assert.equal(describeRepeat({ repeat: "weekly", week_days: [1, 3, 5] }), "po, st a pá");
+  assert.equal(describeRepeat({ repeat: "daily", week_days: [] }), "každý den");
+  const late = (due) => lateLabel({ repeat: "none", done_day: null, due_date: due }, "2026-12-12");
+  assert.equal(late("2026-12-11"), "od včera");
+  assert.equal(late("2026-12-07"), "od pondělí");
+  assert.equal(late("2026-12-03"), "od 3. 12.");
+  assert.equal(late("2026-12-12"), ""); // termín dnes = ještě není po termínu
+});
+
+test("počasí: ikona a barva oblohy", () => {
+  const icons = [0, 2, 3, 45, 61, 73, 81, 85, 95].map((c) => describeWeather(c).icon);
+  assert.deepEqual(icons, ["slunce", "polojasno", "oblacno", "mlha", "dest", "snih", "dest", "snih", "bourka"]);
+  assert.equal(describeWeather(3).sky, "zatazeno");
+  assert.equal(describeWeather(0).sky, "jasno");
+});
 
 test("datumy", () => {
   assert.equal(isoWeekday("2026-12-14"), 1); // pondělí

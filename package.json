@@ -13,6 +13,8 @@
     "test:all": "npm test && npm run test:e2e"
   },
   "dependencies": {
+    "@fontsource/dm-sans": "^5.3.1",
+    "@fontsource/lora": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

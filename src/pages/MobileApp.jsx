@@ -1,43 +1,62 @@
-// Mobilní aplikace: obrazovky přepínané spodní lištou
+// Mobilní aplikace: obrazovky přepínané spodní lištou,
+// tlačítko + otevře výběr a pak formulář ve spodním panelu.
 import { useState } from "react";
 import { useFamily } from "../family.jsx";
-import { Avatar } from "../components/ui.jsx";
-import TodayPage from "./TodayPage.jsx";
-import CalendarPage from "./CalendarPage.jsx";
-import ListsPage from "./ListsPage.jsx";
-import WallPage from "./WallPage.jsx";
-import RemindersPage from "./RemindersPage.jsx";
+import { vocative } from "../lib/texts.js";
+import { Avatar, Sheet } from "../components/ui.jsx";
+import Icon from "../components/Icon.jsx";
+import TodayPage, { TaskForm } from "./TodayPage.jsx";
+import CalendarPage, { EventForm } from "./CalendarPage.jsx";
+import ListsPage, { ListItemForm } from "./ListsPage.jsx";
+import WallPage, { MessageForm } from "./WallPage.jsx";
+import RemindersPage, { ReminderForm } from "./RemindersPage.jsx";
 import SettingsPage from "./SettingsPage.jsx";
-import Board from "./Board.jsx";
 
 const TABS = [
-  { id: "overview", icon: "🏠", label: "Přehled" },
-  { id: "today", icon: "✅", label: "Úkoly" },
-  { id: "calendar", icon: "📅", label: "Kalendář" },
-  { id: "lists", icon: "🛒", label: "Seznamy" },
-  { id: "wall", icon: "📌", label: "Nástěnka" },
-  { id: "reminders", icon: "🔔", label: "Připomínky" },
+  { id: "today", icon: "dnes", label: "Dnes" },
+  { id: "calendar", icon: "kalendar", label: "Kalendář" },
+  { id: "lists", icon: "nakup", label: "Seznamy" },
+  { id: "wall", icon: "nastenka", label: "Nástěnka" },
+  { id: "reminders", icon: "pripominky", label: "Připomínky" },
+];
+
+// Co jde přidat přes tlačítko +
+const ADD_OPTIONS = [
+  { id: "task", icon: "dnes", label: "Úkol", title: "Nový úkol", Form: TaskForm },
+  { id: "event", icon: "kalendar", label: "Událost", title: "Nová událost", Form: EventForm },
+  { id: "item", icon: "nakup", label: "Položka nákupu", title: "Nová položka", Form: ListItemForm },
+  { id: "message", icon: "vzkaz", label: "Vzkaz", title: "Nový vzkaz", Form: MessageForm },
+  { id: "reminder", icon: "pripominky", label: "Připomínka", title: "Nová připomínka", Form: ReminderForm },
 ];
 
 export default function MobileApp({ onOpenBoard }) {
-  const { me, family } = useFamily();
-  const [tab, setTab] = useState("overview");
+  const { me } = useFamily();
+  const [tab, setTab] = useState("today");
+  const [adding, setAdding] = useState(null); // null | "menu" | id z ADD_OPTIONS
+  const [version, setVersion] = useState(0); // po uložení znovu načte obrazovku
+
+  const option = ADD_OPTIONS.find((o) => o.id === adding);
+  const today = new Date().toLocaleDateString("cs-CZ", { weekday: "long", day: "numeric", month: "long" });
+
+  function saved() {
+    setAdding(null);
+    setVersion(version + 1);
+  }
 
   return (
     <div className="mobile">
       <header className="topbar">
         <div>
-          <small>{family.name}</small>
-          <h1>Ahoj, {me.name}</h1>
+          <small className="topbar-date">{today}</small>
+          <h1>Ahoj, {vocative(me.name)}</h1>
         </div>
         <button className="icon-button" onClick={() => setTab("settings")} aria-label="Nastavení">
-          <Avatar member={me} size={36} />
+          <Avatar member={me} size={44} />
         </button>
       </header>
 
-      <main className="content">
-        {tab === "overview" && <Board embedded />}
-        {tab === "today" && <TodayPage />}
+      <main className="content" key={version}>
+        {tab === "today" && <TodayPage onOpenLists={() => setTab("lists")} />}
         {tab === "calendar" && <CalendarPage />}
         {tab === "lists" && <ListsPage />}
         {tab === "wall" && <WallPage />}
@@ -45,14 +64,37 @@ export default function MobileApp({ onOpenBoard }) {
         {tab === "settings" && <SettingsPage onOpenBoard={onOpenBoard} />}
       </main>
 
+      <button className="fab" onClick={() => setAdding("menu")} aria-label="Přidat">
+        <Icon name="pridat" size={28} />
+      </button>
+
       <nav className="bottombar">
         {TABS.map((t) => (
           <button key={t.id} className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}>
-            <span>{t.icon}</span>
+            <Icon name={t.icon} size={24} />
             {t.label}
           </button>
         ))}
       </nav>
+
+      {adding === "menu" && (
+        <Sheet title="Přidat" onClose={() => setAdding(null)}>
+          <div className="add-options">
+            {ADD_OPTIONS.map((o) => (
+              <button key={o.id} onClick={() => setAdding(o.id)}>
+                <Icon name={o.icon} size={24} />
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+
+      {option && (
+        <Sheet title={option.title} onClose={() => setAdding(null)}>
+          <option.Form onSaved={saved} />
+        </Sheet>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 // Tlačítko pro zapnutí / vypnutí notifikací na tomto zařízení
 import { useEffect, useState } from "react";
+import Icon from "./Icon.jsx";
 import { enablePush, disablePush, isPushEnabled, isPushSupported } from "../lib/push.js";
 
 export default function PushToggle() {
@@ -25,7 +26,7 @@ export default function PushToggle() {
 
   return (
     <div className="push-toggle">
-      <p>{enabled ? "🔔 Notifikace jsou na tomto zařízení zapnuté." : "🔕 Notifikace jsou vypnuté."}</p>
+      <p><Icon name="pripominky" size={18} /> {enabled ? "Notifikace jsou na tomto zařízení zapnuté." : "Notifikace jsou vypnuté."}</p>
       {!isPushSupported() && <p className="note">Na iPhonu fungují jen po přidání apky na plochu.</p>}
       <button className={enabled ? "" : "primary"} onClick={toggle}>
         {enabled ? "Vypnout notifikace" : "Zapnout notifikace"}

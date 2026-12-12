@@ -1,8 +1,10 @@
 // Mobil: seznamy (nákup, domácnost, ...)
+// ListItemForm = přidání položky ze spodního panelu (tlačítko +).
 import { useState } from "react";
 import * as api from "../api.js";
 import { useLive } from "../lib/useLive.js";
-import { Card, Empty } from "../components/ui.jsx";
+import { Card, CheckMark, DeleteButton, Empty } from "../components/ui.jsx";
+import Icon from "../components/Icon.jsx";
 
 export default function ListsPage() {
   const [data, reload] = useLive(
@@ -29,7 +31,7 @@ export default function ListsPage() {
 
   async function addList(e) {
     e.preventDefault();
-    await api.addList(newList.trim(), "📝");
+    await api.addList(newList.trim(), "📝"); // emoji zůstává v datech, v aplikaci se neukazuje
     setNewList("");
     reload();
   }
@@ -44,18 +46,18 @@ export default function ListsPage() {
   return (
     <>
       <div className="chips">
-        {data.lists.map((l) => (
+        {data.lists.map((l, i) => (
           <button key={l.id} className={list && l.id === list.id ? "active" : ""} onClick={() => setSelectedId(l.id)}>
-            {l.emoji} {l.name}
+            {i === 0 && <Icon name="nakup" size={16} />} {l.name}
           </button>
         ))}
       </div>
 
       {list && (
-        <Card title={`${list.emoji} ${list.name}`} action={<button className="link danger" onClick={removeList}>Smazat seznam</button>}>
+        <Card title={list.name} action={<button className="link danger" onClick={removeList}>Smazat seznam</button>}>
           <form className="inline-form" onSubmit={addItem}>
             <input placeholder="Přidat položku…" value={newItem} onChange={(e) => setNewItem(e.target.value)} required />
-            <button className="primary">+</button>
+            <button className="primary icon-only" aria-label="Přidat položku"><Icon name="pridat" size={20} /></button>
           </form>
 
           {openItems.length === 0 && <Empty>Seznam je prázdný</Empty>}
@@ -80,7 +82,7 @@ export default function ListsPage() {
       <Card title="Nový seznam">
         <form className="inline-form" onSubmit={addList}>
           <input placeholder="Např. Dárky, Na chatu…" value={newList} onChange={(e) => setNewList(e.target.value)} required />
-          <button className="primary">+</button>
+          <button className="primary icon-only" aria-label="Přidat seznam"><Icon name="pridat" size={20} /></button>
         </form>
       </Card>
     </>
@@ -90,11 +92,43 @@ export default function ListsPage() {
 function ListItem({ item, onChange }) {
   return (
     <div className={"row" + (item.done ? " done" : "")}>
-      <button className="checkbox" onClick={() => api.setListItemDone(item.id, !item.done).then(onChange)}>
-        {item.done ? "✓" : ""}
+      <button
+        className="checkbox"
+        aria-label={item.done ? "Vrátit" : "Hotovo"}
+        onClick={() => api.setListItemDone(item.id, !item.done).then(onChange)}
+      >
+        {item.done && <CheckMark />}
       </button>
       <span className="grow">{item.text}</span>
-      <button className="delete" onClick={() => api.deleteListItem(item.id).then(onChange)}>✕</button>
+      <DeleteButton label={`Smazat ${item.text}`} onClick={() => api.deleteListItem(item.id).then(onChange)} />
     </div>
+  );
+}
+
+// Přidání položky do vybraného seznamu (ve spodním panelu)
+export function ListItemForm({ onSaved }) {
+  const [lists] = useLive(api.getLists, ["lists"]);
+  const [listId, setListId] = useState("");
+  const [text, setText] = useState("");
+
+  if (!lists) return <p className="loading">Načítám…</p>;
+  if (lists.length === 0) return <Empty>Nejdřív si v Seznamech založ seznam.</Empty>;
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    await api.addListItem(listId || lists[0].id, text.trim());
+    onSaved();
+  }
+
+  return (
+    <form className="form" onSubmit={handleSubmit}>
+      <input placeholder="Co koupit?" value={text} onChange={(e) => setText(e.target.value)} required autoFocus />
+      <select value={listId || lists[0].id} onChange={(e) => setListId(e.target.value)} aria-label="Seznam">
+        {lists.map((l) => (
+          <option key={l.id} value={l.id}>{l.name}</option>
+        ))}
+      </select>
+      <button className="primary">Přidat do seznamu</button>
+    </form>
   );
 }

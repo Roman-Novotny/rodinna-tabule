@@ -4,7 +4,8 @@ import * as api from "../api.js";
 import { supabase } from "../supabase.js";
 import { useFamily } from "../family.jsx";
 import { useLive } from "../lib/useLive.js";
-import { Card, ColorPicker, Empty } from "../components/ui.jsx";
+import { Card, ColorPicker, DeleteButton, Empty } from "../components/ui.jsx";
+import Icon from "../components/Icon.jsx";
 import PushToggle from "../components/PushToggle.jsx";
 
 export default function SettingsPage({ onOpenBoard }) {
@@ -83,8 +84,9 @@ function CalendarFeeds() {
       {feeds && feeds.length === 0 && <Empty>Zatím žádný kalendář</Empty>}
       {feeds?.map((feed) => (
         <div key={feed.id} className="row">
-          <span className="grow">📅 {feed.name}</span>
-          <button className="delete" onClick={() => api.deleteCalendarFeed(feed.id).then(reload)}>✕</button>
+          <Icon name="kalendar" size={20} />
+          <span className="grow">{feed.name}</span>
+          <DeleteButton label={`Smazat ${feed.name}`} onClick={() => api.deleteCalendarFeed(feed.id).then(reload)} />
         </div>
       ))}
 

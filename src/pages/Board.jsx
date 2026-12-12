@@ -1,50 +1,94 @@
-// Tabule na tabletu: hodiny, počasí, úkoly, program, nákup, jídlo a vzkazy
-import { useEffect, useState } from "react";
+// Tabule na tabletu: hodiny, časová osa dne, počasí, sloupec pro každého člena,
+// vaření, společné úkoly, nákup, vzkaz a spodní pruh s dalšími dny.
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as api from "../api.js";
-import { useFamily } from "../family.jsx";
+import { useFamily, FAMILY_COLOR } from "../family.jsx";
 import { useLive } from "../lib/useLive.js";
 import { useCalendar } from "../lib/useCalendar.js";
-import { toDay, addDays, weekStart, formatLongDate, dayLabel } from "../lib/dates.js";
-import { tasksForDay, weeklyPoints, upcomingTasks, groupByDueDate } from "../lib/tasks.js";
+import { toDay, addDays, weekStart, fromDay, formatTime } from "../lib/dates.js";
+import { tasksForDay, weeklyPoints, upcomingTasks } from "../lib/tasks.js";
+import { greeting, lateLabel, countdown } from "../lib/texts.js";
 import { loadWeather, describeWeather, PLACE } from "../lib/weather.js";
-import { Avatar } from "../components/ui.jsx";
-import EventItem from "../components/EventItem.jsx";
-import { TaskRow } from "./TodayPage.jsx";
+import { Avatar, Ring, TaskCard } from "../components/ui.jsx";
+import Icon from "../components/Icon.jsx";
 
-// embedded = přehled v mobilní aplikaci (světlý, bez hodin a nočního ztlumení)
-export default function Board({ onExit, embedded = false }) {
+export default function Board({ onExit }) {
   const now = useClock();
   const today = toDay(now);
   const hour = now.getHours();
-  const isNight = !embedded && (hour >= 22 || hour < 6);
+  const isNight = hour >= 22 || hour < 6;
+
+  const { members } = useFamily();
+  const fromDayValue = weekStart(today);
+  const [taskData, reloadTasks] = useLive(
+    async () => ({ tasks: await api.getTasks(fromDayValue), done: await api.getTaskDone(fromDayValue) }),
+    ["tasks", "task_done"],
+    [today]
+  );
+  const calendar = useCalendar(today, 8);
+
+  // Úkoly na dnes (s "done") a body za týden
+  const todayTasks = taskData ? tasksForDay(taskData.tasks, taskData.done, today) : [];
+  const ranking = taskData ? weeklyPoints(taskData.tasks, taskData.done, members, fromDayValue) : [];
+
+  // Odškrtnutí prstem: body dostane ten, komu úkol patří
+  async function toggle(task) {
+    await api.toggleTask(task, today, task.assignee_id);
+    reloadTasks();
+  }
 
   return (
-    <div className={"board" + (embedded ? " embedded" : "") + (isNight ? " night" : "")}>
+    <div className={"board" + (isNight ? " night" : "")}>
       <header className="board-head">
-        <div>
-          {!embedded && (
-            <div className="clock">{now.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })}</div>
-          )}
-          <div className="board-date">{formatLongDate(now)}</div>
-        </div>
+        <When now={now} />
+        <Timeline now={now} events={calendar.days[0]?.events || []} />
         <Weather />
         {onExit && (
-          <button className="board-exit" onClick={onExit} aria-label="Zpět do aplikace">⚙️</button>
+          <button className="board-exit" onClick={onExit} aria-label="Zpět do aplikace">
+            <Icon name="nastaveni" size={22} />
+          </button>
         )}
       </header>
 
-      <div className="board-grid">
-        <TasksColumn today={today} />
-        <ProgramColumn today={today} />
-        <div className="board-col">
-          <MealBox today={today} />
-          <ShoppingBox />
-          <MessagesBox />
-          <RankingBox today={today} />
+      <div className="board-body">
+        <div className="lanes" style={{ gridTemplateColumns: lanesColumns(members.length) }}>
+          {members.map((member) => (
+            <Lane
+              key={member.id}
+              member={member}
+              today={today}
+              now={now}
+              tasks={todayTasks.filter((t) => t.assignee_id === member.id)}
+              points={ranking.find((r) => r.member.id === member.id)?.points || 0}
+              isLeader={isLeader(ranking, member.id)}
+              calendarDays={calendar.days}
+              onToggle={toggle}
+            />
+          ))}
         </div>
+
+        <aside className="side">
+          <MealBox today={today} />
+          <SharedTasks tasks={todayTasks.filter((t) => t.assignee_id === null)} onToggle={toggle} />
+          <ShoppingBox />
+          <NoteBox today={today} />
+        </aside>
       </div>
+
+      <DaysStrip days={calendar.days.slice(1, 5)} tasks={taskData?.tasks || []} today={today} />
     </div>
   );
+}
+
+// Šířka sloupců členů: do 6 členů se vejdou, od 7 se posouvá do strany
+function lanesColumns(count) {
+  return count >= 7 ? `repeat(${count}, 190px)` : `repeat(${Math.max(count, 1)}, minmax(0, 1fr))`;
+}
+
+// Vede ten, kdo má nejvíc bodů (a aspoň nějaké)
+function isLeader(ranking, memberId) {
+  const best = Math.max(0, ...ranking.map((r) => r.points));
+  return best > 0 && ranking.some((r) => r.member.id === memberId && r.points === best);
 }
 
 // Aktuální čas, obnovuje se každých 10 sekund
@@ -57,6 +101,114 @@ function useClock() {
   return now;
 }
 
+// ---------------------------------------------------------------------
+// Hlavička
+// ---------------------------------------------------------------------
+function When({ now }) {
+  const { family } = useFamily();
+  const weekday = now.toLocaleDateString("cs-CZ", { weekday: "long" });
+  const date = now.toLocaleDateString("cs-CZ", { day: "numeric", month: "long" });
+
+  return (
+    <div className="when">
+      <div className="when-day">{weekday} · {date}</div>
+      <div className="clock">{now.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })}</div>
+      <div className="when-hi">{greeting(now.getHours())}, <b>{family.name}</b></div>
+    </div>
+  );
+}
+
+// Časová osa dne 7–22 h: uplynulá část, značka "teď" a dnešní události
+const DAY_START = 7;
+const DAY_END = 22;
+const HOUR_LABELS = [7, 9, 11, 13, 15, 17, 19, 21];
+
+function position(date) {
+  const hours = date.getHours() + date.getMinutes() / 60;
+  const part = (hours - DAY_START) / (DAY_END - DAY_START);
+  return Math.min(100, Math.max(0, part * 100));
+}
+
+// "Hokej – zápas" -> "Hokej" (krátký název na osu a do odpočtu)
+function shortTitle(title) {
+  return title.split(/\s[–-]\s/)[0];
+}
+
+function Timeline({ now, events }) {
+  const { findMember } = useFamily();
+  const timed = events.filter((e) => !e.allDay);
+  const allDay = events.filter((e) => e.allDay);
+  const next = timed.find((e) => new Date(e.start) > now);
+  const trackRef = useRef(null);
+
+  // Pilulky se nesmí překrývat: každou posuneme až za předchozí
+  // a omezíme šířku, aby nepřetekla z osy.
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const width = track.clientWidth;
+    let minLeft = 0;
+    for (const pill of track.querySelectorAll(".track-event")) {
+      const left = Math.min(Math.max((Number(pill.dataset.pos) / 100) * width, minLeft), width - 60);
+      pill.style.left = left + "px";
+      pill.style.maxWidth = width - left + "px";
+      minLeft = left + pill.offsetWidth + 6;
+    }
+  });
+
+  return (
+    <section className="timeline">
+      <h3 className="box-title">
+        <span>Dnešní program</span>
+        {next && (
+          <span className="countdown">
+            {countdown(now, new Date(next.start))} {shortTitle(next.title).toLowerCase()}
+          </span>
+        )}
+      </h3>
+
+      {allDay.length > 0 && (
+        <div className="allday">
+          {allDay.map((event, i) => (
+            <span key={event.id || i} className="allday-tag" style={{ "--c": eventColor(event, findMember) }}>
+              {event.title}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="track" ref={trackRef}>
+        <div className="track-bar" />
+        <div className="track-past" style={{ width: position(now) + "%" }} />
+        {timed.map((event, i) => {
+          const start = new Date(event.start);
+          const isPast = new Date(event.end || event.start) < now;
+          return (
+            <div
+              key={event.id || i}
+              className={"track-event" + (isPast ? " past" : "")}
+              data-pos={position(start)}
+              style={{ background: eventColor(event, findMember) }}
+            >
+              <Icon name="cas" size={15} /> {formatTime(event.start)} {shortTitle(event.title)}
+            </div>
+          );
+        })}
+        <div className="track-now" style={{ left: position(now) + "%" }}><span>teď</span></div>
+        <div className="track-hours">
+          {HOUR_LABELS.map((h) => (
+            <span key={h} style={{ left: ((h - DAY_START) / (DAY_END - DAY_START)) * 100 + "%" }}>{h}</span>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function eventColor(event, findMember) {
+  return findMember(event.memberId)?.color || FAMILY_COLOR;
+}
+
 function Weather() {
   const [weather, setWeather] = useState(null);
 
@@ -67,138 +219,94 @@ function Weather() {
     return () => clearInterval(timer);
   }, []);
 
-  if (!weather) return <div className="weather" />;
+  if (!weather) return <section className="weather sky-zatazeno" />;
   const current = describeWeather(weather.code);
 
   return (
-    <div className="weather">
-      <div className="weather-now">
-        <span className="weather-icon">{current.icon}</span>
-        <div>
-          <div className="weather-temp">{weather.temperature}°</div>
-          <div className="weather-text">{current.text}{PLACE && ` · ${PLACE}`}</div>
-        </div>
-      </div>
+    <section className={"weather sky-" + current.sky}>
+      <Icon name={current.icon} size={70} className="weather-icon" />
+      <div className="weather-temp">{weather.temperature}°</div>
+      <div className="weather-text">{current.text}{PLACE && ` · ${PLACE}`}</div>
       <div className="weather-days">
-        {weather.days.map((d, i) => (
-          <div key={d.day}>
-            <span>{i === 0 ? "Dnes" : i === 1 ? "Zítra" : "Pozítří"}</span>
-            <span>{describeWeather(d.code).icon}</span>
-            <span>{d.max}° / {d.min}°</span>
-          </div>
+        {weather.days.slice(1, 4).map((d, i) => (
+          <span key={d.day}>
+            {i === 0 ? "Zítra" : shortWeekday(d.day)}
+            <b><Icon name={describeWeather(d.code).icon} size={16} /> {d.max}°</b>
+          </span>
         ))}
       </div>
-    </div>
-  );
-}
-
-function TasksColumn({ today }) {
-  const { members, findMember } = useFamily();
-  const fromDayValue = weekStart(today);
-  const [data, reload] = useLive(
-    async () => ({ tasks: await api.getTasks(fromDayValue), done: await api.getTaskDone(fromDayValue) }),
-    ["tasks", "task_done"],
-    [today]
-  );
-
-  if (!data) return <div className="board-col" />;
-
-  const todayTasks = tasksForDay(data.tasks, data.done, today);
-  const doneCount = todayTasks.filter((t) => t.done).length;
-
-  // Skupiny: každý člen + "Kdokoliv"
-  const groups = [...members.map((m) => ({ member: m, id: m.id })), { member: null, id: null }]
-    .map((g) => ({ ...g, tasks: todayTasks.filter((t) => t.assignee_id === g.id) }))
-    .filter((g) => g.tasks.length > 0);
-
-  async function toggle(task) {
-    await api.toggleTask(task, today, task.assignee_id);
-    reload();
-  }
-
-  return (
-    <div className="board-col">
-      <section className="board-box grow-box">
-        <h2>
-          Dnešní úkoly
-          {todayTasks.length > 0 && <span className="counter">{doneCount}/{todayTasks.length}</span>}
-        </h2>
-        {todayTasks.length > 0 && (
-          <div className="progress"><div style={{ width: `${(doneCount / todayTasks.length) * 100}%` }} /></div>
-        )}
-        {groups.length === 0 && <p className="empty">Dnes žádné úkoly 🎉</p>}
-        {groups.map((group) => (
-          <div key={group.id || "all"} className="task-group">
-            <h3>{group.member ? group.member.name : "Kdokoliv"}</h3>
-            {group.tasks.map((task) => (
-              <TaskRow key={task.id} task={task} member={findMember(task.assignee_id)} onToggle={toggle} big />
-            ))}
-          </div>
-        ))}
-      </section>
-    </div>
-  );
-}
-
-// Jednorázové úkoly s termínem v příštím týdnu (jen pro přehled, neodškrtávají se)
-function UpcomingBox({ today }) {
-  const { findMember } = useFamily();
-  const [tasks] = useLive(() => api.getTasks(weekStart(today)), ["tasks"], [today]);
-  if (!tasks) return null;
-  const groups = groupByDueDate(upcomingTasks(tasks, today, 7));
-  if (groups.length === 0) return null;
-
-  return (
-    <section className="board-box">
-      <h2>🗓️ Brzy</h2>
-      {groups.map((group) => (
-        <div key={group.day}>
-          <h3>{dayLabel(group.day, today)}</h3>
-          {group.tasks.map((task) => (
-            <div key={task.id} className="upcoming-task">
-              <span className="grow">{task.title}</span>
-              {task.points > 0 && <span className="points">+{task.points}</span>}
-              <Avatar member={findMember(task.assignee_id)} size={26} />
-            </div>
-          ))}
-        </div>
-      ))}
     </section>
   );
 }
 
-function ProgramColumn({ today }) {
-  const { findMember } = useFamily();
-  const calendar = useCalendar(today, 5);
-  const now = new Date();
+// "2026-12-14" -> "Po"
+function shortWeekday(day) {
+  const name = fromDay(day).toLocaleDateString("cs-CZ", { weekday: "short" });
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+// ---------------------------------------------------------------------
+// Sloupec člena
+// ---------------------------------------------------------------------
+function Lane({ member, today, now, tasks, points, isLeader, calendarDays, onToggle }) {
+  const doneCount = tasks.filter((t) => t.done).length;
+  const allDone = tasks.length > 0 && doneCount === tasks.length;
+  const nextEvent = findNextEvent(calendarDays, member.id, now);
 
   return (
-    <div className="board-col">
-      <section className="board-box grow-box">
-        <h2>Program</h2>
-        {calendar.days.map(({ day, events }) => {
-          // U dneška skrýt události, které už skončily
-          const visible = day === today
-            ? events.filter((e) => e.allDay || new Date(e.end || e.start) > now)
-            : events;
-          if (day !== today && visible.length === 0) return null;
+    <section className="lane" style={{ "--c": member.color }} aria-label={member.name}>
+      <div className="lane-head">
+        <Avatar member={member} size={42} />
+        <h2>{member.name}</h2>
+        <Ring done={doneCount} total={tasks.length} color={member.color} track="var(--card)" />
+      </div>
 
-          return (
-            <div key={day} className={"program-day" + (day === today ? " today" : "")}>
-              <h3>{dayLabel(day, today)}</h3>
-              {visible.length === 0 && <p className="empty">Volno 😌</p>}
-              {visible.map((event, i) => (
-                <EventItem key={event.id || i} event={event} member={findMember(event.memberId)} />
-              ))}
-            </div>
-          );
-        })}
-      </section>
-      <UpcomingBox today={today} />
-    </div>
+      {tasks.map((task) => {
+        const late = lateLabel(task, today);
+        return <TaskCard key={task.id} task={task} color={member.color} note={late} late={!!late} onToggle={onToggle} />;
+      })}
+
+      {allDone && (
+        <p className="lane-done"><Icon name="hotovo" size={22} /> Hotovo na dnes</p>
+      )}
+      {tasks.length === 0 && <p className="lane-empty">Dnes žádné úkoly</p>}
+
+      {nextEvent && (
+        <div className="lane-event">
+          <b>{eventWhen(nextEvent.event, nextEvent.day, today)}</b> {nextEvent.event.title}
+        </div>
+      )}
+
+      <div className="lane-foot">
+        <span>Tento týden {isLeader && <Icon name="medaile" size={18} className="leader" />}</span>
+        <strong><Icon name="hvezda" size={17} className="star" /> {points}</strong>
+      </div>
+    </section>
   );
 }
 
+// Nejbližší událost člena: dnes (ještě neskončila) nebo v dalších dnech
+function findNextEvent(days, memberId, now) {
+  for (const { day, events } of days) {
+    const event = events.find(
+      (e) => e.memberId === memberId && (e.allDay || new Date(e.end || e.start) > now)
+    );
+    if (event) return { day, event };
+  }
+  return null;
+}
+
+// "15:00", "Zítra 14:00", "Po 8:30", "St celý den"
+function eventWhen(event, day, today) {
+  const time = event.allDay ? "celý den" : formatTime(event.start).replace(/^0/, "");
+  if (day === today) return time;
+  if (day === addDays(today, 1)) return "Zítra " + time;
+  return shortWeekday(day) + " " + time;
+}
+
+// ---------------------------------------------------------------------
+// Pravý panel
+// ---------------------------------------------------------------------
 function MealBox({ today }) {
   const tomorrow = addDays(today, 1);
   const [meals] = useLive(() => api.getMeals(today, tomorrow), ["meals"], [today]);
@@ -208,10 +316,30 @@ function MealBox({ today }) {
   const tomorrowMeal = meals.find((m) => m.day === tomorrow);
 
   return (
-    <section className="board-box">
-      <h2>🍲 Vaříme</h2>
-      {todayMeal && <p className="meal-today">{todayMeal.text}</p>}
-      {tomorrowMeal && <p className="muted">Zítra: {tomorrowMeal.text}</p>}
+    <section className="box">
+      <h3 className="box-title"><span>Dnes vaříme</span></h3>
+      <div className="meal">
+        <Icon name="vareni" size={46} className="meal-icon" />
+        <div>
+          <div className="meal-today">{todayMeal ? todayMeal.text : "Zatím nevíme"}</div>
+          {tomorrowMeal && <small>Zítra: {tomorrowMeal.text}</small>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// Úkoly pro kohokoliv
+function SharedTasks({ tasks, onToggle }) {
+  if (tasks.length === 0) return null;
+  return (
+    <section className="box">
+      <h3 className="box-title"><span><Icon name="rodina" size={16} /> Společné</span></h3>
+      <div className="shared">
+        {tasks.map((task) => (
+          <TaskCard key={task.id} task={task} color={FAMILY_COLOR} onToggle={onToggle} />
+        ))}
+      </div>
     </section>
   );
 }
@@ -228,12 +356,15 @@ function ShoppingBox() {
   const MAX = 10;
 
   return (
-    <section className="board-box">
-      <h2>{list.emoji} {list.name} <span className="counter">{items.length}</span></h2>
+    <section className="box">
+      <h3 className="box-title">
+        <span><Icon name="nakup" size={16} /> {list.name}</span>
+        <span className="counter">{items.length}</span>
+      </h3>
       {items.length === 0 && <p className="empty">Nic není potřeba</p>}
-      <div className="shopping">
+      <div className="chips-static">
         {items.slice(0, MAX).map((item) => (
-          <button key={item.id} onClick={() => api.setListItemDone(item.id, true).then(reload)}>
+          <button key={item.id} className="chip" onClick={() => api.setListItemDone(item.id, true).then(reload)}>
             {item.text}
           </button>
         ))}
@@ -243,56 +374,67 @@ function ShoppingBox() {
   );
 }
 
-function MessagesBox() {
+// Nejnovější vzkaz z posledního týdne jako žlutý papírek
+function NoteBox({ today }) {
   const { findMember } = useFamily();
-  const [messages] = useLive(() => api.getMessages(4), ["messages"]);
-  if (!messages) return null;
+  const [messages] = useLive(() => api.getMessages(1), ["messages"]);
+  const message = messages?.[0];
+  if (!message) return null;
 
-  // Jen vzkazy z posledního týdne
-  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  const recent = messages.filter((m) => new Date(m.created_at).getTime() > weekAgo);
-  if (recent.length === 0) return null;
+  const created = new Date(message.created_at);
+  if (Date.now() - created.getTime() > 7 * 24 * 60 * 60 * 1000) return null;
+
+  const author = findMember(message.author_id);
+  const day = toDay(created);
+  const when = day === today ? "dnes" : day === addDays(today, -1) ? "včera" : created.toLocaleDateString("cs-CZ", { weekday: "long" });
 
   return (
-    <section className="board-box grow-box">
-      <h2>📌 Vzkazy</h2>
-      {recent.map((msg) => (
-        <div key={msg.id} className="board-message">
-          <Avatar member={findMember(msg.author_id)} size={28} />
-          <p>{msg.text}</p>
-        </div>
-      ))}
+    <section className="note-paper" aria-label="Vzkaz">
+      <span className="pin" />
+      <p>{message.text}</p>
+      <div className="note-from">
+        <Avatar member={author} size={18} />
+        {author?.name} · {when} {formatTime(created).replace(/^0/, "")}
+      </div>
     </section>
   );
 }
 
-// Žebříček bodů za splněné úkoly v tomto týdnu
-function RankingBox({ today }) {
-  const { members } = useFamily();
-  const fromDayValue = weekStart(today);
-  const [data] = useLive(
-    async () => ({ tasks: await api.getTasks(fromDayValue), done: await api.getTaskDone(fromDayValue) }),
-    ["tasks", "task_done"],
-    [today]
-  );
-  if (!data) return null;
-
-  const ranking = weeklyPoints(data.tasks, data.done, members, fromDayValue);
-  if (!ranking.some((r) => r.points > 0)) return null;
+// ---------------------------------------------------------------------
+// Spodní pruh: další 4 dny (události + úkoly s termínem)
+// ---------------------------------------------------------------------
+function DaysStrip({ days, tasks, today }) {
+  const { findMember } = useFamily();
+  const upcoming = upcomingTasks(tasks, today, 4);
 
   return (
-    <section className="board-box">
-      <h2>🏆 Body tento týden</h2>
-      <div className="ranking">
-        {ranking.map((r, i) => (
-          <div key={r.member.id} className="rank">
-            <span className="rank-place">{["🥇", "🥈", "🥉"][i] || i + 1}</span>
-            <Avatar member={r.member} size={26} />
-            <span className="grow">{r.member.name}</span>
-            <strong>{r.points}</strong>
+    <footer className="strip">
+      {days.map(({ day, events }) => {
+        const label = day === addDays(today, 1) ? "Zítra" : capitalize(fromDay(day).toLocaleDateString("cs-CZ", { weekday: "long" }));
+        const dayTasks = upcoming.filter((t) => t.due_date === day);
+        return (
+          <div key={day} className="strip-day">
+            <b>{label}</b>
+            {events.length === 0 && dayTasks.length === 0 && <span className="strip-item">volno</span>}
+            {events.map((event, i) => (
+              <span key={event.id || i} className="strip-item">
+                {event.title}{!event.allDay && " " + formatTime(event.start).replace(/^0/, "")}
+                <i className="dot" style={{ background: eventColor(event, findMember) }} />
+              </span>
+            ))}
+            {dayTasks.map((task) => (
+              <span key={task.id} className="strip-item">
+                <Icon name="dnes" size={14} /> {task.title}
+                <i className="dot" style={{ background: findMember(task.assignee_id)?.color || FAMILY_COLOR }} />
+              </span>
+            ))}
           </div>
-        ))}
-      </div>
-    </section>
+        );
+      })}
+    </footer>
   );
+}
+
+function capitalize(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

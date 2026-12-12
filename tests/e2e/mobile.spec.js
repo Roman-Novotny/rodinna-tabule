@@ -1,4 +1,4 @@
-// Mobilní aplikace
+// Mobilní aplikace (Roman, sobota 12. 12. 2026 13:24, falešná data)
 import { test, expect } from "@playwright/test";
 import { preparePage } from "./setup.js";
 
@@ -11,86 +11,139 @@ test.afterEach(async ({ page }) => {
   expect(page.errors).toEqual([]);
 });
 
-const openTab = (page, name) => page.locator(".bottombar").getByRole("button", { name: new RegExp(name) }).click();
+const openTab = (page, name) => page.getByRole("navigation").getByRole("button", { name }).click();
 
-test("po spuštění ukáže přehled (dashboard)", async ({ page }) => {
-  await expect(page.getByRole("heading", { name: "Ahoj, Roman" })).toBeVisible();
-  await expect(page.locator(".bottombar button.active")).toContainText("Přehled");
-  const overview = page.locator(".board.embedded");
-  await expect(overview.locator(".board-date")).toContainText("12. prosince");
-  await expect(overview.locator(".weather-temp")).toHaveText("2°");
-  await expect(overview.locator(".clock")).toHaveCount(0); // hodiny má mobil sám
-  await expect(overview.locator(".board-box", { hasText: "Dnešní úkoly" }).locator(".counter")).toHaveText("2/7");
-  await expect(overview.locator(".board-box", { hasText: "Program" })).toContainText("Hokej – zápas");
-  await expect(overview.locator(".board-box", { hasText: "Brzy" })).toContainText("Koupit stromeček");
+// Tlačítko + -> výběr -> formulář ve spodním panelu
+async function openForm(page, option) {
+  await page.getByRole("button", { name: "Přidat", exact: true }).click();
+  await page.getByRole("dialog", { name: "Přidat" }).getByRole("button", { name: option }).click();
+  return page.getByRole("dialog");
+}
+
+test("hlavička s oslovením a karta postupu", async ({ page }) => {
+  await expect(page.getByRole("heading", { name: "Ahoj, Romane" })).toBeVisible();
+  await expect(page.getByText("sobota 12. prosince")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Hotovo 1 z 3" })).toHaveText("1/3");
+  await expect(page.getByRole("heading", { name: "Ještě 2 úkoly" })).toBeVisible();
+  await expect(page.getByText("Tento týden máš")).toContainText("3 body · Ema vede s 6");
 });
 
-test("odškrtnutí úkolu v přehledu", async ({ page }) => {
-  const tasks = page.locator(".board-box", { hasText: "Dnešní úkoly" });
-  await tasks.getByRole("button", { name: /Zalít kytky/ }).click();
-  await expect(tasks.locator(".counter")).toHaveText("3/7");
+test("nejbližší událost s odpočtem a další událostí", async ({ page }) => {
+  const next = page.locator(".next-event");
+  await expect(next).toContainText("15:00");
+  await expect(next).toContainText("za 1:36");
+  await expect(next).toContainText("Hokej – zápas");
+  await expect(next).toContainText("Pak 17:00 Vánoční trhy na náměstí s celou rodinou");
 });
 
-test("pozdraví a ukáže moje úkoly", async ({ page }) => {
-  await openTab(page, "Úkoly");
-  const mine = page.locator(".card", { hasText: "Moje úkoly" });
-  await expect(mine).toContainText("Vysát obývák");
-  await expect(mine).toContainText("Zalít kytky"); // "kdokoliv" patří i mně
+test("moje úkoly s popiskem opakování", async ({ page }) => {
+  await expect(page.getByRole("button", { name: /Vysát obývák/ })).toContainText("každou sobotu");
+  await expect(page.getByRole("button", { name: /Vynést tříděný odpad/ })).toContainText("st a so");
+  await expect(page.getByRole("button", { name: /Zalít kytky/ })).toContainText("kdokoliv");
 });
 
-test("nadcházející úkoly jsou vidět podle termínu", async ({ page }) => {
-  await openTab(page, "Úkoly");
-  const upcoming = page.locator(".card", { hasText: "Nadcházející" });
-  await expect(upcoming).toContainText("úterý 15. 12.");
-  await expect(upcoming).toContainText("Koupit stromeček");
-  await expect(upcoming).toContainText("Přihláška na tábor");
-  await expect(page.locator(".card", { hasText: "Moje úkoly" })).not.toContainText("Přihláška na tábor");
+test("odškrtnutí úkolu posune kroužek postupu", async ({ page }) => {
+  await page.getByRole("button", { name: /Vysát obývák/ }).click();
+  await expect(page.getByRole("img", { name: "Hotovo 2 z 3" })).toHaveText("2/3");
+  await expect(page.getByRole("heading", { name: "Ještě 1 úkol" })).toBeVisible();
+  await page.getByRole("button", { name: /Vynést tříděný odpad/ }).click();
+  await expect(page.getByRole("heading", { name: "Hotovo!" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Hotovo 3 z 3" })).toHaveText("✓");
+});
+
+test("nadcházející úkoly a odkaz na nákup", async ({ page }) => {
+  await expect(page.getByRole("button", { name: /Koupit stromeček/ })).toContainText("úterý 15. 12.");
+  await expect(page.getByRole("button", { name: /Přihláška na tábor/ })).toBeVisible();
+  await expect(page.getByText("Nákup · 7")).toBeVisible();
+  await page.getByRole("button", { name: "Otevřít" }).click();
+  await expect(page.getByPlaceholder("Přidat položku…")).toBeVisible();
+});
+
+test("Všechny: ukáže úkoly ostatních a správu úkolů", async ({ page }) => {
+  await page.getByRole("button", { name: "Všechny" }).click();
+  await expect(page.getByText("Ostatní dnes")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Uklidit si pokoj/ })).toContainText("od včera");
+  await expect(page.getByRole("button", { name: "Smazat úkol Vyvenčit Rexe" })).toBeVisible();
+});
+
+test("tlačítko + nabídne všech pět možností", async ({ page }) => {
+  await page.getByRole("button", { name: "Přidat", exact: true }).click();
+  const menu = page.getByRole("dialog", { name: "Přidat" });
+  for (const option of ["Úkol", "Událost", "Položka nákupu", "Vzkaz", "Připomínka"]) {
+    await expect(menu.getByRole("button", { name: option })).toBeVisible();
+  }
+  await menu.getByRole("button", { name: "Zavřít" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("přidání úkolu ve spodním panelu", async ({ page }) => {
+  const sheet = await openForm(page, "Úkol");
+  await expect(sheet).toHaveAccessibleName("Nový úkol");
+  await sheet.getByPlaceholder("Co je potřeba udělat?").fill("Umýt auto");
+  await sheet.getByRole("button", { name: "Přidat úkol" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Umýt auto/ })).toBeVisible();
 });
 
 test("úkol s budoucím termínem se objeví v nadcházejících", async ({ page }) => {
-  await openTab(page, "Úkoly");
-  await page.getByPlaceholder("Co je potřeba udělat?").fill("Vrátit knihy");
-  await page.locator('input[type="date"]').fill("2026-12-17");
-  await page.getByRole("button", { name: "Přidat úkol" }).click();
-  await expect(page.locator(".card", { hasText: "Nadcházející" })).toContainText("Vrátit knihy");
-  await expect(page.locator(".card", { hasText: "Moje úkoly" })).not.toContainText("Vrátit knihy");
-});
-
-test("přidání úkolu", async ({ page }) => {
-  await openTab(page, "Úkoly");
-  await page.getByPlaceholder("Co je potřeba udělat?").fill("Umýt auto");
-  await page.getByRole("button", { name: "Přidat úkol" }).click();
-  await expect(page.locator(".card", { hasText: "Moje úkoly" })).toContainText("Umýt auto");
+  const sheet = await openForm(page, "Úkol");
+  await sheet.getByPlaceholder("Co je potřeba udělat?").fill("Vrátit knihy");
+  await sheet.locator('input[type="date"]').fill("2026-12-17");
+  await sheet.getByRole("button", { name: "Přidat úkol" }).click();
+  await expect(page.getByRole("button", { name: /Vrátit knihy/ })).toContainText("čtvrtek 17. 12.");
+  await expect(page.getByRole("heading", { name: "Ještě 2 úkoly" })).toBeVisible(); // dnešní se nezměnily
 });
 
 test("opakovaný úkol: nabídne výběr dnů v týdnu", async ({ page }) => {
-  await openTab(page, "Úkoly");
-  await page.getByPlaceholder("Co je potřeba udělat?").fill("Trénink");
-  await page.locator("select").nth(1).selectOption("weekly");
-  await expect(page.locator(".days button")).toHaveCount(7);
+  const sheet = await openForm(page, "Úkol");
+  await sheet.getByRole("combobox", { name: "Opakování" }).selectOption("weekly");
+  await expect(sheet.locator(".days button")).toHaveCount(7);
 });
 
-test("seznam: přidat a odškrtnout položku", async ({ page }) => {
+test("položka nákupu z tlačítka + i přímo v seznamu", async ({ page }) => {
+  const sheet = await openForm(page, "Položka nákupu");
+  await sheet.getByPlaceholder("Co koupit?").fill("Mouka");
+  await sheet.getByRole("button", { name: "Přidat do seznamu" }).click();
+  await expect(page.getByText("Nákup · 8")).toBeVisible();
+
   await openTab(page, "Seznamy");
+  await expect(page.locator(".row", { hasText: "Mouka" })).toBeVisible();
   await page.getByPlaceholder("Přidat položku…").fill("Rohlíky");
-  await page.getByRole("button", { name: "+" }).first().click();
+  await page.getByRole("button", { name: "Přidat položku" }).click();
   const row = page.locator(".row", { hasText: "Rohlíky" });
   await expect(row).toBeVisible();
-  await row.locator(".checkbox").click();
+  await row.getByRole("button", { name: "Hotovo" }).click();
   await expect(row).toHaveClass(/done/);
 });
 
 test("vzkaz se objeví na nástěnce", async ({ page }) => {
+  const sheet = await openForm(page, "Vzkaz");
+  await sheet.getByPlaceholder("Napiš vzkaz pro rodinu…").fill("Jdu ven se psem");
+  await sheet.getByRole("button", { name: "Poslat" }).click();
   await openTab(page, "Nástěnka");
-  await page.getByPlaceholder("Napiš vzkaz pro rodinu…").fill("Jdu ven se psem");
-  await page.getByRole("button", { name: "Poslat" }).click();
-  await expect(page.locator(".card", { hasText: "Vzkazy" })).toContainText("Jdu ven se psem");
+  await expect(page.locator(".notes")).toContainText("Jdu ven se psem");
+});
+
+test("událost a připomínka z tlačítka +", async ({ page }) => {
+  let sheet = await openForm(page, "Událost");
+  await expect(sheet).toHaveAccessibleName("Nová událost");
+  await sheet.getByPlaceholder("Co se děje?").fill("Kino");
+  await sheet.getByRole("button", { name: "Přidat do kalendáře" }).click();
+  await openTab(page, "Kalendář");
+  await expect(page.locator(".event", { hasText: "Kino" })).toContainText("celý den");
+
+  sheet = await openForm(page, "Připomínka");
+  await expect(sheet).toHaveAccessibleName("Nová připomínka");
+  await sheet.getByPlaceholder("Na co připomenout?").fill("Zalít zahrádku");
+  await sheet.getByRole("button", { name: "Naplánovat" }).click();
+  await openTab(page, "Připomínky");
+  await expect(page.locator(".row", { hasText: "Zalít zahrádku" })).toBeVisible();
 });
 
 test("všechny záložky se otevřou bez chyby", async ({ page }) => {
-  for (const tab of ["Úkoly", "Kalendář", "Seznamy", "Nástěnka", "Připomínky", "Přehled"]) {
+  for (const tab of ["Kalendář", "Seznamy", "Nástěnka", "Připomínky", "Dnes"]) {
     await openTab(page, tab);
-    await expect(page.locator(".bottombar button.active")).toContainText(tab);
+    await expect(page.getByRole("navigation").locator("button.active")).toContainText(tab);
   }
   await page.getByRole("button", { name: "Nastavení" }).click();
   await expect(page.locator(".join-code")).toHaveText("K7Q2XM");

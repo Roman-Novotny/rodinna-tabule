@@ -26,7 +26,7 @@ export default function Login() {
   return (
     <div className="center-page">
       <form className="card auth" onSubmit={handleSubmit}>
-        <div className="logo">🏠</div>
+        <img className="logo" src={import.meta.env.BASE_URL + "icon.svg"} alt="" />
         <h1>Rodinná tabule</h1>
         <input type="email" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <input

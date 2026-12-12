@@ -3,10 +3,10 @@ const d = (offset) => { const x = new Date(); x.setDate(x.getDate() + offset); c
 const at = (offset, h, m = 0) => { const x = new Date(); x.setDate(x.getDate() + offset); x.setHours(h, m, 0, 0); return x.toISOString(); };
 const board = new URLSearchParams(location.search).has("board");
 const members = [
-  { id: "m1", name: "Roman", color: "#3b82f6", is_board: false },
-  { id: "m2", name: "Máma", color: "#ec4899", is_board: false },
-  { id: "m3", name: "Táta", color: "#22c55e", is_board: false },
-  { id: "m4", name: "Ema", color: "#f97316", is_board: false },
+  { id: "m1", name: "Roman", color: "#3E7CB1", is_board: false },
+  { id: "m2", name: "Máma", color: "#C8577A", is_board: false },
+  { id: "m3", name: "Táta", color: "#4C8B5A", is_board: false },
+  { id: "m4", name: "Ema", color: "#E08A2E", is_board: false },
   { id: "tb", name: "Tabule", color: "#000", is_board: true },
 ];
 const tasks = [
@@ -23,7 +23,7 @@ const tasks = [
 const done = [
   { task_id: "t1", day: d(0), done_by: "m4" }, { task_id: "t3", day: d(0), done_by: "m3" },
   { task_id: "t1", day: d(-1), done_by: "m4" }, { task_id: "t1", day: d(-2), done_by: "m4" },
-  { task_id: "t6", day: d(-3), done_by: "m1" }, { task_id: "t4", day: d(-1), done_by: "m2" },
+  { task_id: "t6", day: d(-3), done_by: "m1" }, { task_id: "t4", day: d(0), done_by: "m2" },
 ];
 const lists = [{ id: "l1", name: "Nákup", emoji: "🛒" }, { id: "l2", name: "Domácnost", emoji: "🏠" }];
 const items = ["Mléko", "Chleba", "Vajíčka", "Máslo", "Jablka", "Toaletní papír", "Kafe", "Granule pro Rexe"].map((t, i) => ({ id: "i" + i, list_id: "l1", text: t, done: i === 7 }));
@@ -57,7 +57,8 @@ export const getCalendarEvents = () => ok(google);
 export const getCalendarFeeds = () => ok([{ id: "c1", name: "Můj Google Kalendář" }]);
 export const getMessages = (n) => ok(messages.slice(0, n));
 export const getMeals = () => ok(meals);
-export const getReminders = () => ok([{ id: "r1", text: "Vzít Emě přezůvky", remind_at: at(1, 7), repeat: "none", member_id: "m2" }, { id: "r2", text: "Vynést popelnici", remind_at: at(3, 19), repeat: "weekly", member_id: null }]);
+const reminders = [{ id: "r1", text: "Vzít Emě přezůvky", remind_at: at(1, 7), repeat: "none", member_id: "m2" }, { id: "r2", text: "Vynést popelnici", remind_at: at(3, 19), repeat: "weekly", member_id: null }];
+export const getReminders = () => ok(reminders);
 const noop = () => Promise.resolve();
 
 // Zápisy mění data v paměti, aby testy viděly výsledek
@@ -76,9 +77,11 @@ export const deleteTask = async (id) => { tasks.splice(tasks.findIndex((t) => t.
 export const addListItem = async (listId, text) => { items.push({ id: "n" + items.length, list_id: listId, text, done: false }); };
 export const setListItemDone = async (id, isDone) => { items.find((i) => i.id === id).done = isDone; };
 export const deleteListItem = async (id) => { items.splice(items.findIndex((i) => i.id === id), 1); };
+export const addEvent = async (event) => { events.push({ id: "n" + events.length, ...event }); };
+export const addReminder = async (reminder) => { reminders.push({ id: "n" + reminders.length, ...reminder }); };
 export const addMessage = async (text) => { messages.unshift({ id: "n" + messages.length, author_id: "m1", text, created_at: new Date().toISOString() }); };
 
-export const addList = noop, deleteList = noop, deleteDoneItems = noop, addEvent = noop, deleteEvent = noop,
-  addCalendarFeed = noop, deleteCalendarFeed = noop, deleteMessage = noop, setMeal = noop, addReminder = noop,
+export const addList = noop, deleteList = noop, deleteDoneItems = noop, deleteEvent = noop,
+  addCalendarFeed = noop, deleteCalendarFeed = noop, deleteMessage = noop, setMeal = noop,
   deleteReminder = noop, savePushSubscription = noop, deletePushSubscription = noop, updateMember = noop,
   updateFamily = noop, createFamily = noop, joinFamily = noop;

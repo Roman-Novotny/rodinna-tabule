@@ -1,10 +1,11 @@
-// Mobil: kalendář na 14 dní dopředu + přidání vlastní události
+// Mobil: kalendář na 14 dní dopředu.
+// Formulář nové události (EventForm) se otevírá ve spodním panelu z tlačítka +.
 import { useState } from "react";
 import * as api from "../api.js";
 import { useFamily } from "../family.jsx";
 import { useCalendar } from "../lib/useCalendar.js";
 import { toDay, dayLabel, fromDay } from "../lib/dates.js";
-import { Card, Empty, MemberSelect } from "../components/ui.jsx";
+import { MemberSelect, SectionTitle } from "../components/ui.jsx";
 import EventItem from "../components/EventItem.jsx";
 
 export default function CalendarPage() {
@@ -16,30 +17,30 @@ export default function CalendarPage() {
 
   return (
     <>
-      <Card title="Nová událost">
-        <EventForm onSaved={calendar.reloadOwn} />
-      </Card>
-
       {calendar.googleError && <p className="note error">Google Kalendář: {calendar.googleError}</p>}
 
       {calendar.days.map(({ day, events }) => (
-        <Card key={day} title={dayLabel(day, today)}>
-          {events.length === 0 && <Empty>Nic naplánováno</Empty>}
-          {events.map((event, i) => (
-            <EventItem
-              key={event.id || i}
-              event={event}
-              member={findMember(event.memberId)}
-              onDelete={event.id ? () => api.deleteEvent(event.id).then(calendar.reloadOwn) : null}
-            />
-          ))}
-        </Card>
+        <div key={day}>
+          <SectionTitle>{dayLabel(day, today)}</SectionTitle>
+          <section className="card">
+            {events.length === 0 && <p className="empty">Nic naplánováno</p>}
+            {events.map((event, i) => (
+              <EventItem
+                key={event.id || i}
+                event={event}
+                member={findMember(event.memberId)}
+                onDelete={event.id ? () => api.deleteEvent(event.id).then(calendar.reloadOwn) : null}
+              />
+            ))}
+          </section>
+        </div>
       ))}
     </>
   );
 }
 
-function EventForm({ onSaved }) {
+// Formulář nové události (ve spodním panelu)
+export function EventForm({ onSaved }) {
   const { members } = useFamily();
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(toDay());
@@ -71,17 +72,14 @@ function EventForm({ onSaved }) {
       all_day: allDay,
       member_id: member,
     });
-    setTitle("");
-    setStartTime("");
-    setEndTime("");
     onSaved();
   }
 
   return (
     <form className="form" onSubmit={handleSubmit}>
-      <input placeholder="Co se děje?" value={title} onChange={(e) => setTitle(e.target.value)} required />
+      <input placeholder="Co se děje?" value={title} onChange={(e) => setTitle(e.target.value)} required autoFocus />
       <div className="form-row">
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required aria-label="Datum" />
         <MemberSelect members={members} value={member} onChange={setMember} emptyLabel="Celá rodina" />
       </div>
       <div className="form-row">
