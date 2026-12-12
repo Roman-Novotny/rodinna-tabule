@@ -168,12 +168,14 @@ test("adresát dostane upozornění na nový, přeřazený a upravený úkol i n
   await as(ROMAN, `update tasks set title = 'Vynést tříděný koš' where id = '${id}'`);
   await as(ROMAN, `insert into events (title, starts_at, member_id) values ('Zubař', '2026-12-15 08:30+01', '${tabletId}')`);
 
-  const notes = (await db.query("select member_id, title, body from notifications order by created_at, title")).rows;
-  assert.deepEqual(notes.map((n) => [n.member_id === tabletId, n.title, n.body]), [
+  // Pořadí nehraje roli (časy vzniku můžou být stejné)
+  const notes = (await db.query("select member_id, title, body from notifications")).rows;
+  const sorted = notes.map((n) => [n.member_id === tabletId, n.title, n.body]).sort((a, b) => a[2].localeCompare(b[2]));
+  assert.deepEqual(sorted, [
     [true, "Nový úkol pro tebe", "Vynést koš · do 14. 12. · zadal(a) Roman"],
     [true, "Úkol byl upraven", "Vynést tříděný koš · do 14. 12. · zadal(a) Roman"],
     [true, "Nová událost v kalendáři", "Zubař · 15. 12. 8:30 · přidal(a) Roman"],
-  ]);
+  ].sort((a, b) => a[2].localeCompare(b[2])));
   assert.equal((await as(ROMAN, "select * from notifications")).length, 0); // z aplikace nečitelné
 });
 
