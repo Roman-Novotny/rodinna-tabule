@@ -90,6 +90,7 @@ export const addEvent = async (event) => { events.push({ id: "n" + events.length
 export const addReminder = async (reminder) => { reminders.push({ id: "n" + reminders.length, ...reminder }); };
 export const addMessage = async (text) => { messages.unshift({ id: "n" + messages.length, author_id: "m1", text, created_at: new Date().toISOString() }); };
 
+export const sendTestNotification = noop;
 export const addList = noop, deleteList = noop, deleteDoneItems = noop, deleteEvent = noop,
   addCalendarFeed = noop, deleteCalendarFeed = noop, deleteMessage = noop, setMeal = noop,
   deleteReminder = noop, savePushSubscription = noop, deletePushSubscription = noop, updateMember = noop,

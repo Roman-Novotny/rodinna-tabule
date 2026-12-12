@@ -1,11 +1,13 @@
 // Tlačítko pro zapnutí / vypnutí notifikací na tomto zařízení
 import { useEffect, useState } from "react";
 import Icon from "./Icon.jsx";
+import * as api from "../api.js";
 import { enablePush, disablePush, isPushEnabled, isPushSupported } from "../lib/push.js";
 
 export default function PushToggle() {
   const [enabled, setEnabled] = useState(null);
   const [error, setError] = useState("");
+  const [testSent, setTestSent] = useState(false);
 
   useEffect(() => {
     isPushEnabled().then(setEnabled).catch(() => setEnabled(false));
@@ -31,6 +33,20 @@ export default function PushToggle() {
       <button className={enabled ? "" : "primary"} onClick={toggle}>
         {enabled ? "Vypnout notifikace" : "Zapnout notifikace"}
       </button>
+      {enabled && (
+        <button
+          className="test-push"
+          onClick={() => api.sendTestNotification().then(() => setTestSent(true)).catch((err) => setError(err.message))}
+        >
+          Poslat zkušební upozornění
+        </button>
+      )}
+      {testSent && (
+        <p className="note">
+          Do minuty by mělo přijít upozornění. Když nepřijde, zkontroluj v nastavení telefonu, že má prohlížeč
+          (nebo aplikace na ploše) povolená oznámení a že není zapnutý režim Nerušit.
+        </p>
+      )}
       {error && <p className="note error">{error}</p>}
     </div>
   );

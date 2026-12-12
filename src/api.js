@@ -59,6 +59,11 @@ export function addTask(task) {
   return run(supabase.from("tasks").insert(task));
 }
 
+// Zkušební upozornění sobě (přijde do minuty)
+export function sendTestNotification() {
+  return run(supabase.rpc("send_test_notification"));
+}
+
 // Úprava úkolu (smí jen ten, kdo ho zadal – hlídá databáze)
 export function updateTask(id, fields) {
   return run(supabase.from("tasks").update(fields).eq("id", id));

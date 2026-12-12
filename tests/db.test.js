@@ -176,3 +176,10 @@ test("adresát dostane upozornění na nový, přeřazený a upravený úkol i n
   ]);
   assert.equal((await as(ROMAN, "select * from notifications")).length, 0); // z aplikace nečitelné
 });
+
+test("zkušební upozornění přijde jen mně", async () => {
+  await db.exec("delete from notifications");
+  await as(ROMAN, "select send_test_notification()");
+  const notes = (await db.query("select member_id, title from notifications")).rows;
+  assert.deepEqual(notes, [{ member_id: ROMAN, title: "Zkušební upozornění" }]);
+});
