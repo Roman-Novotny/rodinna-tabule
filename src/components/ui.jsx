@@ -1,4 +1,5 @@
 // Malé znovupoužitelné komponenty
+import { createContext, useCallback, useContext, useState } from "react";
 import { COLORS } from "../family.jsx";
 import Icon from "./Icon.jsx";
 
@@ -155,4 +156,43 @@ export function Card({ title, action, children, className = "" }) {
 
 export function Empty({ children }) {
   return <p className="empty">{children}</p>;
+}
+
+// ---------------------------------------------------------------------
+// Potvrzení před smazáním: const confirm = useConfirm();
+//   if (await confirm("Smazat úkol „Vynést koš“?")) …
+// ---------------------------------------------------------------------
+const ConfirmContext = createContext(async () => true);
+
+export function ConfirmProvider({ children }) {
+  const [request, setRequest] = useState(null); // { message, confirmLabel, resolve }
+
+  const ask = useCallback(
+    (message, confirmLabel = "Smazat") => new Promise((resolve) => setRequest({ message, confirmLabel, resolve })),
+    []
+  );
+
+  function answer(yes) {
+    request.resolve(yes);
+    setRequest(null);
+  }
+
+  return (
+    <ConfirmContext.Provider value={ask}>
+      {children}
+      {request && (
+        <Sheet title="Opravdu?" onClose={() => answer(false)}>
+          <p className="confirm-text">{request.message}</p>
+          <div className="form-row">
+            <button onClick={() => answer(false)}>Zrušit</button>
+            <button className="primary danger" onClick={() => answer(true)}>{request.confirmLabel}</button>
+          </div>
+        </Sheet>
+      )}
+    </ConfirmContext.Provider>
+  );
+}
+
+export function useConfirm() {
+  return useContext(ConfirmContext);
 }

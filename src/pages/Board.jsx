@@ -150,7 +150,7 @@ function DayBoard({ now, isNight, onExit, onCalendar }) {
             today={today}
             onToggle={toggle}
           />
-          <ShoppingBox />
+          <ListsBoxes />
           <NoteBox today={today} />
         </aside>
       </div>
@@ -450,27 +450,33 @@ function SharedTasks({ tasks, soon, today, onToggle }) {
   );
 }
 
-function ShoppingBox() {
+// Seznamy: Nákup vždy, ostatní seznamy jen když v nich něco je. Ťuknutím položku odškrtnout.
+function ListsBoxes() {
   const [data, reload] = useLive(
     async () => ({ lists: await api.getLists(), items: await api.getListItems() }),
     ["lists", "list_items"]
   );
   if (!data || data.lists.length === 0) return null;
 
-  const list = data.lists[0]; // první seznam = Nákup
-  const items = data.items.filter((i) => i.list_id === list.id && !i.done);
-  const MAX = 10;
+  return data.lists.map((list, index) => {
+    const items = data.items.filter((i) => i.list_id === list.id && !i.done);
+    if (index > 0 && items.length === 0) return null;
+    return <ListBox key={list.id} list={list} items={items} isShopping={index === 0} onDone={reload} />;
+  });
+}
 
+function ListBox({ list, items, isShopping, onDone }) {
+  const MAX = isShopping ? 10 : 6;
   return (
-    <section className="box">
+    <section className="box" aria-label={list.name}>
       <h3 className="box-title">
-        <span><Icon name="nakup" size={16} /> {list.name}</span>
+        <span>{isShopping && <Icon name="nakup" size={16} />} {list.name}</span>
         <span className="counter">{items.length}</span>
       </h3>
       {items.length === 0 && <p className="empty">Nic není potřeba</p>}
       <div className="chips-static">
         {items.slice(0, MAX).map((item) => (
-          <button key={item.id} className="chip" onClick={() => api.setListItemDone(item.id, true).then(reload)}>
+          <button key={item.id} className="chip" onClick={() => api.setListItemDone(item.id, true).then(onDone)}>
             {item.text}
           </button>
         ))}

@@ -5,7 +5,7 @@ import * as api from "../api.js";
 import { useFamily } from "../family.jsx";
 import { useCalendar } from "../lib/useCalendar.js";
 import { toDay, dayLabel } from "../lib/dates.js";
-import { SectionTitle } from "../components/ui.jsx";
+import { SectionTitle, useConfirm } from "../components/ui.jsx";
 import EventItem from "../components/EventItem.jsx";
 import MonthCalendar from "../components/MonthCalendar.jsx";
 
@@ -37,6 +37,7 @@ function DayList() {
   const { findMember } = useFamily();
   const today = toDay();
   const calendar = useCalendar(today, 14);
+  const confirm = useConfirm();
 
   if (!calendar.loaded) return <p className="loading">Načítám…</p>;
 
@@ -54,7 +55,7 @@ function DayList() {
                 key={event.id || i}
                 event={event}
                 member={findMember(event.memberId)}
-                onDelete={event.id ? () => api.deleteEvent(event.id).then(calendar.reloadOwn) : null}
+                onDelete={event.id ? async () => (await confirm(`Smazat událost „${event.title}“?`)) && api.deleteEvent(event.id).then(calendar.reloadOwn) : null}
               />
             ))}
           </section>

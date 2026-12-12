@@ -71,7 +71,8 @@ test("Všechny: ukáže úkoly ostatních a správu úkolů", async ({ page }) =
   await page.getByRole("button", { name: "Všechny" }).click();
   await expect(page.getByText("Ostatní dnes")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Uklidit si pokoj/ })).toContainText("od včera");
-  await expect(page.getByRole("button", { name: "Smazat úkol Vyvenčit Rexe" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Smazat úkol Vynést tříděný odpad" })).toBeVisible(); // můj
+  await expect(page.getByRole("button", { name: "Smazat úkol Vyvenčit Rexe" })).toHaveCount(0); // cizí
 });
 
 test("tlačítko + nabídne všech pět možností", async ({ page }) => {
@@ -226,4 +227,57 @@ test("narozeniny v nastavení s připomínkou každý rok", async ({ page }) => 
   await openMonth(page);
   await cell(page, "neděle 20. prosince 2026").click();
   await expect(page.getByRole("complementary", { name: "Vybraný den" })).toContainText("Babička má narozeniny");
+});
+
+// ---------------------------------------------------------------------
+// Úkoly: víc lidí, úprava a mazání jen se správnými právy, potvrzení
+// ---------------------------------------------------------------------
+test("úkol pro víc lidí: každý dostane vlastní", async ({ page }) => {
+  const sheet = await openForm(page, "Úkol");
+  await sheet.getByPlaceholder("Co je potřeba udělat?").fill("Uklidit garáž");
+  await sheet.getByRole("button", { name: "Roman" }).click();
+  await sheet.getByRole("button", { name: "Ema" }).click();
+  await expect(sheet.getByText("každý dostane svůj")).toBeVisible();
+  await sheet.getByRole("button", { name: "Přidat úkol" }).click();
+
+  await expect(page.getByRole("button", { name: /^Uklidit garáž/ })).toHaveCount(1); // moje
+  await page.getByRole("button", { name: "Všechny" }).click();
+  await expect(page.getByRole("button", { name: /^Uklidit garáž/ })).toHaveCount(2); // + Emin v „Ostatní dnes“
+});
+
+test("upravit smí jen zadavatel, smazat zadavatel nebo adresát – s potvrzením", async ({ page }) => {
+  await page.getByRole("button", { name: "Všechny" }).click();
+  // Vysát obývák: zadal Roman -> upravit i smazat
+  await expect(page.getByRole("button", { name: "Upravit úkol Vysát obývák" })).toBeVisible();
+  // Uklidit si pokoj: zadala Máma, patří Emě -> Roman nesmí nic
+  await expect(page.getByRole("button", { name: "Upravit úkol Uklidit si pokoj" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Smazat úkol Uklidit si pokoj" })).toHaveCount(0);
+  // Vyvenčit Rexe: zadala Máma, patří Emě -> nic; Zalít kytky (kdokoliv, zadala Máma) -> nic
+  await expect(page.getByRole("button", { name: "Smazat úkol Zalít kytky" })).toHaveCount(0);
+
+  // Úprava
+  await page.getByRole("button", { name: "Upravit úkol Vysát obývák" }).click();
+  const sheet = page.getByRole("dialog", { name: "Upravit úkol" });
+  await sheet.getByPlaceholder("Co je potřeba udělat?").fill("Vysát celý byt");
+  await sheet.getByRole("button", { name: "Uložit změny" }).click();
+  await expect(page.getByRole("button", { name: /^Vysát celý byt/ })).toBeVisible();
+
+  // Smazání: nejdřív Zrušit, pak Smazat
+  await page.getByRole("button", { name: "Smazat úkol Vysát celý byt" }).click();
+  const confirmSheet = page.getByRole("dialog", { name: "Opravdu?" });
+  await expect(confirmSheet).toContainText("Smazat úkol „Vysát celý byt“?");
+  await confirmSheet.getByRole("button", { name: "Zrušit" }).click();
+  await expect(page.getByRole("button", { name: /^Vysát celý byt/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Smazat úkol Vysát celý byt" }).click();
+  await page.getByRole("dialog", { name: "Opravdu?" }).getByRole("button", { name: "Smazat" }).click();
+  await expect(page.getByRole("button", { name: /^Vysát celý byt/ })).toHaveCount(0);
+});
+
+test("smazání vzkazu a připomínky se nejdřív potvrdí", async ({ page }) => {
+  await openTab(page, "Připomínky");
+  await page.getByRole("button", { name: "Smazat Vynést popelnici" }).click();
+  await expect(page.getByRole("dialog", { name: "Opravdu?" })).toContainText("Smazat připomínku „Vynést popelnici“?");
+  await page.getByRole("dialog", { name: "Opravdu?" }).getByRole("button", { name: "Zrušit" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

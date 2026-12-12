@@ -125,3 +125,54 @@ test("událost si pamatuje ručně vybranou nálepku, připomínka jde opakovat 
   await as(ROMAN, `insert into reminders (text, remind_at, repeat) values ('Zítra má narozeniny Táta', now(), 'yearly')`);
   await assert.rejects(as(ROMAN, `insert into reminders (text, remind_at, repeat) values ('x', now(), 'monthly')`), /check/);
 });
+
+test("úkol upraví jen zadavatel, odškrtnout ho může kdokoliv z rodiny", async () => {
+  const [{ id: tabletId }] = await as(TABLET, "select id from members where is_board");
+  const [{ id }] = await as(ROMAN, `insert into tasks (title, assignee_id) values ('Zalít', '${tabletId}') returning id`);
+
+  await assert.rejects(as(TABLET, `update tasks set title = 'Jinak' where id = '${id}'`), /jen ten, kdo ho zadal/);
+  await as(TABLET, `update tasks set done_day = '2026-12-12' where id = '${id}'`); // odškrtnutí smí
+  await as(ROMAN, `update tasks set title = 'Zalít kytky', points = 2 where id = '${id}'`);
+  const [task] = await as(ROMAN, `select title, points, done_day::text as d from tasks where id = '${id}'`);
+  assert.deepEqual(task, { title: "Zalít kytky", points: 2, d: "2026-12-12" });
+
+  await assert.rejects(as(TABLET, `update tasks set created_by = '${TABLET}' where id = '${id}'`), /Zadavatele/);
+  await assert.rejects(as(TABLET, `insert into tasks (title, created_by) values ('Podvrh', '${ROMAN}')`), /row-level security/);
+});
+
+test("úkol smaže jen zadavatel nebo ten, komu patří", async () => {
+  const [{ id: forRoman }] = await as(TABLET, `insert into tasks (title, assignee_id) values ('Pro Romana', '${ROMAN}') returning id`);
+  const [{ id: forAnyone }] = await as(TABLET, `insert into tasks (title) values ('Pro kohokoliv') returning id`);
+  const [{ id: byRoman }] = await as(ROMAN, `insert into tasks (title) values ('Romanův') returning id`);
+
+  await as(TABLET, `delete from tasks where id = '${byRoman}'`); // tablet ho nezadal ani nedostal -> nic
+  assert.equal((await as(ROMAN, `select * from tasks where id = '${byRoman}'`)).length, 1);
+
+  await as(ROMAN, `delete from tasks where id = '${forAnyone}'`); // „kdokoliv“ smaže jen zadavatel
+  assert.equal((await as(ROMAN, `select * from tasks where id = '${forAnyone}'`)).length, 1);
+
+  await as(ROMAN, `delete from tasks where id = '${forRoman}'`); // adresát smí
+  assert.equal((await as(ROMAN, `select * from tasks where id = '${forRoman}'`)).length, 0);
+  await as(TABLET, `delete from tasks where id = '${forAnyone}'`); // zadavatel smí
+  assert.equal((await as(ROMAN, `select * from tasks where id = '${forAnyone}'`)).length, 0);
+});
+
+test("adresát dostane upozornění na nový, přeřazený a upravený úkol i na událost", async () => {
+  await db.exec("delete from notifications");
+  const [{ id: tabletId }] = await as(TABLET, "select id from members where is_board");
+
+  const [{ id }] = await as(ROMAN, `insert into tasks (title, assignee_id, due_date) values ('Vynést koš', '${tabletId}', '2026-12-14') returning id`);
+  await as(ROMAN, `insert into tasks (title, assignee_id) values ('Sám sobě', '${ROMAN}')`); // sám sobě -> nic
+  await as(ROMAN, `insert into tasks (title) values ('Kdokoliv')`); // nikomu -> nic
+  await as(TABLET, `update tasks set done_day = '2026-12-12' where id = '${id}'`); // odškrtnutí -> nic
+  await as(ROMAN, `update tasks set title = 'Vynést tříděný koš' where id = '${id}'`);
+  await as(ROMAN, `insert into events (title, starts_at, member_id) values ('Zubař', '2026-12-15 08:30+01', '${tabletId}')`);
+
+  const notes = (await db.query("select member_id, title, body from notifications order by created_at, title")).rows;
+  assert.deepEqual(notes.map((n) => [n.member_id === tabletId, n.title, n.body]), [
+    [true, "Nový úkol pro tebe", "Vynést koš · do 14. 12. · zadal(a) Roman"],
+    [true, "Úkol byl upraven", "Vynést tříděný koš · do 14. 12. · zadal(a) Roman"],
+    [true, "Nová událost v kalendáři", "Zubař · 15. 12. 8:30 · přidal(a) Roman"],
+  ]);
+  assert.equal((await as(ROMAN, "select * from notifications")).length, 0); // z aplikace nečitelné
+});

@@ -4,7 +4,7 @@ import { useState } from "react";
 import * as api from "../api.js";
 import { useFamily } from "../family.jsx";
 import { useLive } from "../lib/useLive.js";
-import { Avatar, Card, DeleteButton, Empty, MemberSelect } from "../components/ui.jsx";
+import { Avatar, Card, DeleteButton, Empty, MemberSelect, useConfirm } from "../components/ui.jsx";
 import PushToggle from "../components/PushToggle.jsx";
 
 const REPEAT_LABELS = { none: "", daily: " · každý den", weekly: " · každý týden", yearly: " · každý rok" };
@@ -12,6 +12,7 @@ const REPEAT_LABELS = { none: "", daily: " · každý den", weekly: " · každý
 export default function RemindersPage() {
   const { findMember } = useFamily();
   const [reminders, reload] = useLive(api.getReminders, ["reminders"]);
+  const confirm = useConfirm();
 
   return (
     <>
@@ -27,7 +28,7 @@ export default function RemindersPage() {
                 {REPEAT_LABELS[r.repeat]}
               </small>
             </div>
-            <DeleteButton label={`Smazat ${r.text}`} onClick={() => api.deleteReminder(r.id).then(reload)} />
+            <DeleteButton label={`Smazat ${r.text}`} onClick={async () => (await confirm(`Smazat připomínku „${r.text}“?`)) && api.deleteReminder(r.id).then(reload)} />
           </div>
         ))}
       </Card>

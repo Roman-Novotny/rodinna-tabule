@@ -5,6 +5,7 @@ import { supabase, isConfigured } from "./supabase.js";
 import * as api from "./api.js";
 import { FamilyContext } from "./family.jsx";
 import { useLive } from "./lib/useLive.js";
+import { ConfirmProvider } from "./components/ui.jsx";
 import Login from "./pages/Login.jsx";
 import Setup from "./pages/Setup.jsx";
 import Board from "./pages/Board.jsx";
@@ -66,11 +67,13 @@ function FamilyApp({ me }) {
 
   return (
     <FamilyContext.Provider value={context}>
-      {boardMode ? (
-        <Board onExit={me.is_board ? null : () => switchBoard(false)} />
-      ) : (
-        <MobileApp onOpenBoard={() => switchBoard(true)} />
-      )}
+      <ConfirmProvider>
+        {boardMode ? (
+          <Board onExit={me.is_board ? null : () => switchBoard(false)} />
+        ) : (
+          <MobileApp onOpenBoard={() => switchBoard(true)} />
+        )}
+      </ConfirmProvider>
     </FamilyContext.Provider>
   );
 }

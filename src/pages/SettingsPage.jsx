@@ -4,7 +4,7 @@ import * as api from "../api.js";
 import { supabase } from "../supabase.js";
 import { useFamily } from "../family.jsx";
 import { useLive } from "../lib/useLive.js";
-import { Card, ColorPicker, DeleteButton, Empty, MemberSelect } from "../components/ui.jsx";
+import { Card, ColorPicker, DeleteButton, Empty, MemberSelect, useConfirm } from "../components/ui.jsx";
 import { toDay, fromDay } from "../lib/dates.js";
 import { nextBirthday } from "../lib/month.js";
 import Sticker from "../components/Sticker.jsx";
@@ -60,6 +60,7 @@ function Invite() {
 
 function CalendarFeeds() {
   const [feeds, reload] = useLive(api.getCalendarFeeds, []);
+  const confirm = useConfirm();
   const [name, setName] = useState("Můj Google Kalendář");
   const [url, setUrl] = useState("");
   const [showHelp, setShowHelp] = useState(false);
@@ -90,7 +91,7 @@ function CalendarFeeds() {
         <div key={feed.id} className="row">
           <Icon name="kalendar" size={20} />
           <span className="grow">{feed.name}</span>
-          <DeleteButton label={`Smazat ${feed.name}`} onClick={() => api.deleteCalendarFeed(feed.id).then(reload)} />
+          <DeleteButton label={`Smazat ${feed.name}`} onClick={async () => (await confirm(`Odebrat kalendář „${feed.name}“? Jeho události zmizí z aplikace.`, "Odebrat")) && api.deleteCalendarFeed(feed.id).then(reload)} />
         </div>
       ))}
 
@@ -113,6 +114,7 @@ function CalendarFeeds() {
 function Birthdays() {
   const { members, findMember } = useFamily();
   const [birthdays, reload] = useLive(api.getBirthdays, ["birthdays"]);
+  const confirm = useConfirm();
   const [name, setName] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [member, setMember] = useState(null);
@@ -145,7 +147,7 @@ function Birthdays() {
             {b.name}
             <small>{fromDay(b.birth_date).toLocaleDateString("cs-CZ")}{findMember(b.member_id) && ` · ${findMember(b.member_id).name}`}</small>
           </div>
-          <DeleteButton label={`Smazat narozeniny ${b.name}`} onClick={() => api.deleteBirthday(b.id).then(reload)} />
+          <DeleteButton label={`Smazat narozeniny ${b.name}`} onClick={async () => (await confirm(`Smazat narozeniny – ${b.name}?`)) && api.deleteBirthday(b.id).then(reload)} />
         </div>
       ))}
 

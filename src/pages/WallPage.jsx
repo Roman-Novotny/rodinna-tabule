@@ -5,7 +5,7 @@ import * as api from "../api.js";
 import { useFamily } from "../family.jsx";
 import { useLive } from "../lib/useLive.js";
 import { toDay, addDays, dayLabel } from "../lib/dates.js";
-import { Avatar, Card, DeleteButton, SectionTitle } from "../components/ui.jsx";
+import { Avatar, Card, DeleteButton, SectionTitle, useConfirm } from "../components/ui.jsx";
 import Icon from "../components/Icon.jsx";
 
 export default function WallPage() {
@@ -20,6 +20,7 @@ export default function WallPage() {
 function Messages() {
   const { me, findMember } = useFamily();
   const [messages, reload] = useLive(() => api.getMessages(30), ["messages"]);
+  const confirm = useConfirm();
 
   return (
     <>
@@ -36,7 +37,7 @@ function Messages() {
                 {new Date(msg.created_at).toLocaleString("cs-CZ", { weekday: "short", hour: "2-digit", minute: "2-digit" })}
               </span>
               {msg.author_id === me.id && (
-                <DeleteButton label="Smazat vzkaz" onClick={() => api.deleteMessage(msg.id).then(reload)} />
+                <DeleteButton label="Smazat vzkaz" onClick={async () => (await confirm("Smazat tenhle vzkaz?")) && api.deleteMessage(msg.id).then(reload)} />
               )}
             </div>
           </div>

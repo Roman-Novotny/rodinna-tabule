@@ -137,6 +137,14 @@ test("střídání: měsíc se sám střídá s hlavní obrazovkou", async ({ pa
   await expect(page.getByRole("heading", { name: "Prosinec 2026" })).toBeVisible();
 });
 
+test("na tabuli jsou všechny seznamy, ve kterých něco je", async ({ page }) => {
+  await expect(page.getByRole("region", { name: "Nákup" })).toContainText("Mléko");
+  const home = page.getByRole("region", { name: "Domácnost" });
+  await expect(home).toContainText("Vyměnit žárovku v koupelně");
+  await home.getByRole("button", { name: "Vyměnit žárovku v koupelně" }).click();
+  await expect(home).toHaveCount(0); // prázdný (jiný než nákup) se schová
+});
+
 test.describe("noční režim", () => {
   test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(new Date("2026-12-12T23:10:00+01:00"));

@@ -10,15 +10,15 @@ const members = [
   { id: "tb", name: "Tabule", color: "#000", is_board: true },
 ];
 const tasks = [
-  { id: "t1", title: "Vyvenčit Rexe", assignee_id: "m4", repeat: "daily", week_days: [], points: 2 },
-  { id: "t2", title: "Vysát obývák", assignee_id: "m1", repeat: "weekly", week_days: [6], points: 5 },
-  { id: "t3", title: "Nakoupit na víkend", assignee_id: "m3", repeat: "none", week_days: [], due_date: d(0), done_day: d(0), points: 3 },
-  { id: "t4", title: "Zalít kytky", assignee_id: null, repeat: "daily", week_days: [], points: 1 },
-  { id: "t5", title: "Uklidit si pokoj", assignee_id: "m4", repeat: "none", week_days: [], due_date: d(-1), done_day: null, points: 5 },
-  { id: "t6", title: "Vynést tříděný odpad", assignee_id: "m1", repeat: "weekly", week_days: [3, 6], points: 3 },
-  { id: "t7", title: "Objednat dárek pro babičku", assignee_id: "m2", repeat: "none", week_days: [], due_date: d(0), done_day: null, points: 0 },
-  { id: "t8", title: "Koupit stromeček", assignee_id: "m3", repeat: "none", week_days: [], due_date: d(3), done_day: null, points: 2 },
-  { id: "t9", title: "Přihláška na tábor", assignee_id: "m1", repeat: "none", week_days: [], due_date: d(20), done_day: null, points: 0 },
+  { id: "t1", created_by: "m2", title: "Vyvenčit Rexe", assignee_id: "m4", repeat: "daily", week_days: [], points: 2 },
+  { id: "t2", created_by: "m1", title: "Vysát obývák", assignee_id: "m1", repeat: "weekly", week_days: [6], points: 5 },
+  { id: "t3", created_by: "m3", title: "Nakoupit na víkend", assignee_id: "m3", repeat: "none", week_days: [], due_date: d(0), done_day: d(0), points: 3 },
+  { id: "t4", created_by: "m2", title: "Zalít kytky", assignee_id: null, repeat: "daily", week_days: [], points: 1 },
+  { id: "t5", created_by: "m2", title: "Uklidit si pokoj", assignee_id: "m4", repeat: "none", week_days: [], due_date: d(-1), done_day: null, points: 5 },
+  { id: "t6", created_by: "m1", title: "Vynést tříděný odpad", assignee_id: "m1", repeat: "weekly", week_days: [3, 6], points: 3 },
+  { id: "t7", created_by: "m2", title: "Objednat dárek pro babičku", assignee_id: "m2", repeat: "none", week_days: [], due_date: d(0), done_day: null, points: 0 },
+  { id: "t8", created_by: "m3", title: "Koupit stromeček", assignee_id: "m3", repeat: "none", week_days: [], due_date: d(3), done_day: null, points: 2 },
+  { id: "t9", created_by: "m1", title: "Přihláška na tábor", assignee_id: "m1", repeat: "none", week_days: [], due_date: d(20), done_day: null, points: 0 },
 ];
 const done = [
   { task_id: "t1", day: d(0), done_by: "m4" }, { task_id: "t3", day: d(0), done_by: "m3" },
@@ -80,7 +80,8 @@ export const toggleTask = async (task, day, doneBy) => {
     if (t.repeat === "none") t.done_day = day;
   }
 };
-export const addTask = async (task) => { tasks.push({ id: "n" + tasks.length, done_day: null, ...task }); };
+export const addTask = async (task) => { tasks.push({ id: "n" + tasks.length, done_day: null, created_by: "m1", ...task }); };
+export const updateTask = async (id, fields) => { Object.assign(tasks.find((t) => t.id === id), fields); };
 export const deleteTask = async (id) => { tasks.splice(tasks.findIndex((t) => t.id === id), 1); };
 export const addListItem = async (listId, text) => { items.push({ id: "n" + items.length, list_id: listId, text, done: false }); };
 export const setListItemDone = async (id, isDone) => { items.find((i) => i.id === id).done = isDone; };

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import * as api from "../api.js";
 import { useLive } from "../lib/useLive.js";
-import { Card, CheckMark, DeleteButton, Empty } from "../components/ui.jsx";
+import { Card, CheckMark, DeleteButton, Empty, useConfirm } from "../components/ui.jsx";
 import Icon from "../components/Icon.jsx";
 
 export default function ListsPage() {
@@ -14,6 +14,7 @@ export default function ListsPage() {
   const [selectedId, setSelectedId] = useState(null);
   const [newItem, setNewItem] = useState("");
   const [newList, setNewList] = useState("");
+  const confirm = useConfirm();
 
   if (!data) return <p className="loading">Načítám…</p>;
 
@@ -37,7 +38,7 @@ export default function ListsPage() {
   }
 
   async function removeList() {
-    if (!confirm(`Opravdu smazat seznam „${list.name}“ i s položkami?`)) return;
+    if (!(await confirm(`Smazat seznam „${list.name}“ i se všemi položkami?`))) return;
     await api.deleteList(list.id);
     setSelectedId(null);
     reload();
@@ -69,7 +70,7 @@ export default function ListsPage() {
             <>
               <div className="card-head small">
                 <h3>Hotovo ({doneItems.length})</h3>
-                <button className="link" onClick={() => api.deleteDoneItems(list.id).then(reload)}>Smazat hotové</button>
+                <button className="link" onClick={async () => (await confirm(`Smazat ${doneItems.length} hotové položky ze seznamu „${list.name}“?`)) && api.deleteDoneItems(list.id).then(reload)}>Smazat hotové</button>
               </div>
               {doneItems.map((item) => (
                 <ListItem key={item.id} item={item} onChange={reload} />

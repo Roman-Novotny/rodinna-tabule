@@ -8,7 +8,7 @@ import { useCalendar } from "../lib/useCalendar.js";
 import { toDay, fromDay, weekStart, dayLabel, formatTime, WEEKDAYS_SHORT } from "../lib/dates.js";
 import { tasksForDay, upcomingTasks, weeklyPoints } from "../lib/tasks.js";
 import { describeRepeat, lateLabel, plural, shortCountdown } from "../lib/texts.js";
-import { Avatar, DeleteButton, MemberSelect, Ring, SectionTitle, TaskCard } from "../components/ui.jsx";
+import { Avatar, DeleteButton, MemberSelect, Ring, SectionTitle, Sheet, TaskCard, useConfirm } from "../components/ui.jsx";
 import Icon from "../components/Icon.jsx";
 
 export default function TodayPage({ onOpenLists, onOpenBoard }) {
@@ -23,6 +23,8 @@ export default function TodayPage({ onOpenLists, onOpenBoard }) {
     [today]
   );
   const [showAll, setShowAll] = useState(false);
+  const [editing, setEditing] = useState(null); // upravovaný úkol
+  const confirm = useConfirm();
 
   if (!data) return <p className="loading">Načítám…</p>;
 
@@ -120,15 +122,42 @@ export default function TodayPage({ onOpenLists, onOpenBoard }) {
                 <Avatar member={findMember(task.assignee_id)} size={26} />
                 <div className="grow">
                   {task.title}
-                  <small>{repeatSummary(task)}{task.points > 0 && ` · ${task.points} b.`}</small>
+                  <small>
+                    {repeatSummary(task)}{task.points > 0 && ` · ${task.points} b.`}
+                    {findMember(task.created_by) && ` · zadal(a) ${findMember(task.created_by).name}`}
+                  </small>
                 </div>
-                <DeleteButton label={`Smazat úkol ${task.title}`} onClick={() => api.deleteTask(task.id).then(reload)} />
+                <div className="row-actions">
+                  {/* Upravit smí jen zadavatel, smazat zadavatel nebo ten, komu úkol patří (hlídá i databáze) */}
+                  {task.created_by === me.id && (
+                    <button className="link" onClick={() => setEditing(task)} aria-label={`Upravit úkol ${task.title}`}>Upravit</button>
+                  )}
+                  {(task.created_by === me.id || task.assignee_id === me.id) && (
+                    <DeleteButton
+                      label={`Smazat úkol ${task.title}`}
+                      onClick={async () => {
+                        if (await confirm(`Smazat úkol „${task.title}“? Zmizí i z tabule.`)) api.deleteTask(task.id).then(reload);
+                      }}
+                    />
+                  )}
+                </div>
               </div>
             ))}
           </section>
         </>
       )}
 
+      {editing && (
+        <Sheet title="Upravit úkol" onClose={() => setEditing(null)}>
+          <TaskForm
+            task={editing}
+            onSaved={() => {
+              setEditing(null);
+              reload();
+            }}
+          />
+        </Sheet>
+      )}
     </>
   );
 }
@@ -221,14 +250,20 @@ function repeatSummary(task) {
 }
 
 // Formulář nového úkolu (ve spodním panelu)
-export function TaskForm({ onSaved }) {
+// Formulář úkolu (ve spodním panelu). Bez "task" = nový úkol, s "task" = úprava.
+// Nový úkol jde zadat víc lidem: každý dostane vlastní kopii (vlastní odškrtnutí a body).
+export function TaskForm({ onSaved, task = null }) {
   const { members } = useFamily();
-  const [title, setTitle] = useState("");
-  const [assignee, setAssignee] = useState(null);
-  const [repeat, setRepeat] = useState("none");
-  const [weekDays, setWeekDays] = useState([]);
-  const [dueDate, setDueDate] = useState(toDay());
-  const [points, setPoints] = useState(0);
+  const [title, setTitle] = useState(task?.title || "");
+  const [assignees, setAssignees] = useState(task?.assignee_id ? [task.assignee_id] : []); // [] = kdokoliv
+  const [repeat, setRepeat] = useState(task?.repeat || "none");
+  const [weekDays, setWeekDays] = useState(task?.week_days || []);
+  const [dueDate, setDueDate] = useState(task ? task.due_date || "" : toDay());
+  const [points, setPoints] = useState(task?.points || 0);
+
+  function toggleAssignee(id) {
+    setAssignees(assignees.includes(id) ? assignees.filter((a) => a !== id) : [...assignees, id]);
+  }
 
   function toggleDay(day) {
     setWeekDays(weekDays.includes(day) ? weekDays.filter((d) => d !== day) : [...weekDays, day].sort());
@@ -238,14 +273,22 @@ export function TaskForm({ onSaved }) {
     e.preventDefault();
     if (repeat === "weekly" && weekDays.length === 0) return alert("Vyber aspoň jeden den.");
 
-    await api.addTask({
+    const fields = {
       title,
-      assignee_id: assignee,
       repeat,
       week_days: repeat === "weekly" ? weekDays : [],
       due_date: repeat === "none" ? dueDate || null : null,
       points: Number(points),
-    });
+    };
+
+    if (task) {
+      await api.updateTask(task.id, { ...fields, assignee_id: assignees[0] || null });
+    } else {
+      // Jeden úkol pro každého vybraného (nikdo vybraný = kdokoliv)
+      for (const assignee of assignees.length > 0 ? assignees : [null]) {
+        await api.addTask({ ...fields, assignee_id: assignee });
+      }
+    }
     onSaved();
   }
 
@@ -253,8 +296,26 @@ export function TaskForm({ onSaved }) {
     <form className="form" onSubmit={handleSubmit}>
       <input placeholder="Co je potřeba udělat?" value={title} onChange={(e) => setTitle(e.target.value)} required autoFocus />
 
+      {task ? (
+        <MemberSelect members={members} value={assignees[0] || null} onChange={(id) => setAssignees(id ? [id] : [])} emptyLabel="Kdokoliv" />
+      ) : (
+        <div className="assignees" role="group" aria-label="Pro koho">
+          {members.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              aria-pressed={assignees.includes(m.id)}
+              className={assignees.includes(m.id) ? "active" : ""}
+              onClick={() => toggleAssignee(m.id)}
+            >
+              <Avatar member={m} size={24} /> {m.name}
+            </button>
+          ))}
+          <span className="hint">{assignees.length === 0 ? "nikdo vybraný = kdokoliv" : assignees.length > 1 ? "každý dostane svůj" : ""}</span>
+        </div>
+      )}
+
       <div className="form-row">
-        <MemberSelect members={members} value={assignee} onChange={setAssignee} emptyLabel="Kdokoliv" />
         <select value={repeat} onChange={(e) => setRepeat(e.target.value)} aria-label="Opakování">
           <option value="none">Jednou</option>
           <option value="daily">Každý den</option>
@@ -290,7 +351,7 @@ export function TaskForm({ onSaved }) {
         </label>
       </div>
 
-      <button className="primary">Přidat úkol</button>
+      <button className="primary">{task ? "Uložit změny" : "Přidat úkol"}</button>
     </form>
   );
 }

@@ -1,6 +1,7 @@
 // Edge funkce "send-reminders"
 // Spouští ji každou minutu databáze (viz supabase/cron.sql).
 // Najde připomínky, jejichž čas nastal, a pošle push notifikace do mobilů.
+// Pošle i upozornění z tabulky notifications (nový úkol, nová událost…).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3";
 
@@ -32,27 +33,43 @@ Deno.serve(async (req) => {
 
   let sent = 0;
   for (const reminder of due ?? []) {
-    sent += await sendToRecipients(admin, reminder);
+    sent += await sendToRecipients(admin, reminder, { title: "Připomínka", body: reminder.text });
     await planNext(admin, reminder, now);
   }
 
-  return new Response(JSON.stringify({ reminders: due?.length ?? 0, sent }), {
+  // Upozornění (nový úkol, nová událost…); starší než den už neposílat
+  const { data: notes } = await admin
+    .from("notifications")
+    .select("*")
+    .is("sent_at", null)
+    .gte("created_at", new Date(now.getTime() - DAY_MS).toISOString());
+
+  for (const note of notes ?? []) {
+    sent += await sendToRecipients(admin, note, { title: note.title, body: note.body });
+    await admin.from("notifications").update({ sent_at: now.toISOString() }).eq("id", note.id);
+  }
+
+  return new Response(JSON.stringify({ reminders: due?.length ?? 0, notifications: notes?.length ?? 0, sent }), {
     headers: { "Content-Type": "application/json" },
   });
 });
 
 // Pošle notifikaci adresátovi (nebo všem v rodině, když member_id = null)
-// deno-lint-ignore no-explicit-any
-async function sendToRecipients(admin: any, reminder: any): Promise<number> {
-  let query = admin.from("members").select("id").eq("family_id", reminder.family_id).eq("is_board", false);
-  if (reminder.member_id) query = query.eq("id", reminder.member_id);
+async function sendToRecipients(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  target: { family_id: string; member_id: string | null },
+  message: { title: string; body: string },
+): Promise<number> {
+  let query = admin.from("members").select("id").eq("family_id", target.family_id).eq("is_board", false);
+  if (target.member_id) query = query.eq("id", target.member_id);
   const { data: members } = await query;
   const ids = (members ?? []).map((m: { id: string }) => m.id);
   if (ids.length === 0) return 0;
 
   const { data: subs } = await admin.from("push_subscriptions").select("*").in("member_id", ids);
 
-  const payload = JSON.stringify({ title: "🔔 Připomínka", body: reminder.text });
+  const payload = JSON.stringify(message);
   let count = 0;
   for (const sub of subs ?? []) {
     try {

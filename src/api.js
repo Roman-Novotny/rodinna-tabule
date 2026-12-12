@@ -59,6 +59,11 @@ export function addTask(task) {
   return run(supabase.from("tasks").insert(task));
 }
 
+// Úprava úkolu (smí jen ten, kdo ho zadal – hlídá databáze)
+export function updateTask(id, fields) {
+  return run(supabase.from("tasks").update(fields).eq("id", id));
+}
+
 export function deleteTask(id) {
   return run(supabase.from("tasks").delete().eq("id", id));
 }
