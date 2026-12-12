@@ -183,3 +183,12 @@ test("zkušební upozornění přijde jen mně", async () => {
   const notes = (await db.query("select member_id, title from notifications")).rows;
   assert.deepEqual(notes, [{ member_id: ROMAN, title: "Zkušební upozornění" }]);
 });
+
+test("svoje upozornění vidím v aplikaci, cizí ne", async () => {
+  await db.exec("delete from notifications");
+  const [{ id: tabletId }] = await as(TABLET, "select id from members where is_board");
+  await as(ROMAN, `insert into tasks (title, assignee_id) values ('Pro tablet', '${tabletId}')`);
+  assert.equal((await as(TABLET, "select title from notifications")).length, 1);
+  assert.equal((await as(ROMAN, "select title from notifications")).length, 0);
+  assert.equal((await as(CIZI, "select title from notifications")).length, 0);
+});

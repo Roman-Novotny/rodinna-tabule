@@ -568,3 +568,13 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 }
 
 .test-push { margin-left: 8px; }
+
+/* Karta „Pro tebe“ (nová upozornění v aplikaci) */
+.for-you { background: var(--note); color: #2A2420; border-radius: 20px; padding: 14px 16px; margin-bottom: 12px; }
+.for-you-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.for-you-head h2 { font-family: var(--serif); font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.for-you-head .link { color: #7A6420; }
+.for-you-item { padding: 6px 0; border-top: 1px solid rgba(122, 100, 32, 0.2); }
+.for-you-item:first-of-type { border-top: none; }
+.for-you-item b { display: block; font-size: 14.5px; }
+.for-you-item small { color: #7A6420; font-size: 13px; }

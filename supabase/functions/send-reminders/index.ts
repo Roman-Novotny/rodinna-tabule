@@ -73,9 +73,11 @@ async function sendToRecipients(
   let count = 0;
   for (const sub of subs ?? []) {
     try {
+      // Vysoká priorita: Android jinak při zhasnutém displeji / úsporném režimu doručení zdrží
       await webpush.sendNotification(
         { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
         payload,
+        { urgency: "high", TTL: 24 * 60 * 60 },
       );
       count++;
     } catch (e) {

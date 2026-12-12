@@ -300,3 +300,13 @@ test("tlačítko ⋯ přímo u úkolu: upravit a smazat jen se správnými práv
   // Zalít kytky: kdokoliv, zadala Máma -> žádné ⋯
   await expect(page.getByRole("button", { name: "Možnosti úkolu Zalít kytky" })).toHaveCount(0);
 });
+
+test("karta Pro tebe ukáže nová upozornění a jde označit jako přečtená", async ({ page }) => {
+  const card = page.getByRole("region", { name: "Pro tebe" });
+  await expect(card).toContainText("Nový úkol pro tebe");
+  await expect(card).toContainText("Vysát obývák · zadal(a) Máma");
+  await card.getByRole("button", { name: "Přečteno" }).click();
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Pro tebe" })).toHaveCount(0); // pamatuje si to
+});

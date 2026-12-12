@@ -65,6 +65,7 @@ export default function TodayPage({ onOpenLists, onOpenBoard }) {
 
   return (
     <>
+      <ForYou />
       <Progress tasks={mine} ranking={ranking} />
       <NextEvent now={now} today={today} />
 
@@ -187,6 +188,49 @@ export default function TodayPage({ onOpenLists, onOpenBoard }) {
         </Sheet>
       )}
     </>
+  );
+}
+
+// Karta „Pro tebe“: nová upozornění (úkol, událost…), dokud je člověk neoznačí jako přečtená.
+// Kdy naposledy četl, si pamatuje telefon.
+const SEEN_KEY = "notificationsSeen";
+
+function ForYou() {
+  const [notes] = useLive(api.getMyNotifications, ["notifications"]);
+  const [seen, setSeen] = useState(() => {
+    try {
+      return localStorage.getItem(SEEN_KEY) || "";
+    } catch {
+      return "";
+    }
+  });
+
+  const fresh = (notes || []).filter((n) => n.created_at > seen && n.title !== "Zkušební upozornění");
+  if (fresh.length === 0) return null;
+
+  function markSeen() {
+    const now = new Date().toISOString();
+    try {
+      localStorage.setItem(SEEN_KEY, now);
+    } catch {
+      // nevadí
+    }
+    setSeen(now);
+  }
+
+  return (
+    <section className="for-you" aria-label="Pro tebe">
+      <div className="for-you-head">
+        <h2><Icon name="pripominky" size={18} /> Pro tebe</h2>
+        <button className="link" onClick={markSeen}>Přečteno</button>
+      </div>
+      {fresh.map((n) => (
+        <div key={n.id} className="for-you-item">
+          <b>{n.title}</b>
+          <small>{n.body}</small>
+        </div>
+      ))}
+    </section>
   );
 }
 

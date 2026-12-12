@@ -59,6 +59,12 @@ export function addTask(task) {
   return run(supabase.from("tasks").insert(task));
 }
 
+// Moje upozornění za poslední 3 dny (nový úkol, událost…)
+export function getMyNotifications() {
+  const since = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
+  return run(supabase.from("notifications").select("*").gte("created_at", since).order("created_at", { ascending: false }).limit(10));
+}
+
 // Zkušební upozornění sobě (přijde do minuty)
 export function sendTestNotification() {
   return run(supabase.rpc("send_test_notification"));
